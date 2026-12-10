@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IRT Inventory &amp; Requests</title>
+<meta name="description" content="An inventory, deployment and logistics tool for IoT monitoring hardware, connected live to monday.com boards. It shows a deployment timeline for sensors, valves and cameras with next actions per project, stock of each part number by location against upcoming project demand, lets you enter counts, receipts and transfers, builds equipment requests for a fulfillment partner, and marks requests shipped. It looks like a dense warehouse stock sheet with tabs for stock, counts, new request, open requests and an activity log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Insight Risk brand guidelines (April 2024)
+   COLOUR navy #1c222e, teal #17868c (primary), dark teal #10555b, light teal #79bfb2, blue #2d8abd, charcoal #3f3f3f
+   TYPE Raleway Bold headlines, Roboto body
+   ELEMENTS angular colour fields beside the circular mark; charts flat 2D on white; logo version 2 on navy
+   FUNCTIONAL one coral (#d1495b) reserved for shortages and overdue items only */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1c222e);--soft:light-dark(#eef5f5,#18202b);--card:light-dark(#ffffff,#232c3a);--ink:light-dark(#1c222e,#eef2f3);--mute:light-dark(#5a6066,#a3b0b6);--line:light-dark(#d3e1e2,#334050);--hot:light-dark(#c73d4f,#ff8a95);--hotbg:light-dark(#fbe4e6,#4a2229);--ok:light-dark(#17868c,#79bfb2);--bar:light-dark(#17868c,#79bfb2);--teal:#17868c;--navy:#1c222e;--iot:light-dark(#17868c,#79bfb2);--valve:#2d8abd;--cam:light-dark(#10555b,#c7e6e0);--sel:light-dark(#1c222e,#17868c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Raleway,"Segoe UI",sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.1;margin:0}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+.band{padding:20px max(4vw,16px)}
+.mute{color:var(--mute)}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.band{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:end;padding-top:18px;padding-bottom:40px;background:#1c212d;color:#fff}
+header.band::before{content:"";position:absolute;z-index:-1;right:0;top:0;bottom:0;width:46%;background:#10555b;clip-path:polygon(0 18%,100% 0,100% 100%,0 100%)}
+header.band::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:-1px;height:29px;background:var(--bg);clip-path:polygon(0 100%,100% 0,100% 100%)}
+header.band .stripe{position:absolute;z-index:-1;left:0;right:0;bottom:0;height:33px;background:#2d8abd;clip-path:polygon(30% calc(74.5% - 6px),100% calc(15% - 6px),100% 15%,30% 74.5%)}
+header.band .logo{display:block;height:48px;width:auto;margin-bottom:14px}
+header.band h1{color:#fff}
+header.band p.mute{color:#79bfb2}
+header h1{font-size:clamp(28px,4vw,40px);font-weight:700}
+header p{margin:6px 0 0;max-width:62ch}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:4px 28px}
+.figs div b{display:block;font:700 clamp(22px,3vw,30px)/1.1 Raleway,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.figs div span{font-size:13px;color:#cfe8e3}
+.figs .hotf b{color:#ff9aa4}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px max(4vw,16px) 0;border-bottom:2px solid var(--teal)}
+nav button{border:0;background:none;padding:10px 14px;min-height:44px;font-weight:600;border-radius:8px 8px 0 0;cursor:pointer}
+nav button[aria-selected=true]{background:var(--teal);color:#fff}
+nav .sp{flex:1}
+nav .meta{align-self:center;font-size:13px;color:var(--mute)}
+.btn{border:1.5px solid var(--teal);background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,nav button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--valve);outline-offset:2px}
+@media(max-width:700px){header.band{grid-template-columns:1fr}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="band">
+  <span class="stripe" aria-hidden="true"></span>
+  <div>
+    <img class="logo" alt="Insight Risk" src="data:image/png;base64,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">
+    <h1 id="headline">IRT inventory &amp; Velociti requests</h1>
+    <p class="mute" id="sub">Stock by location against what upcoming projects need, live from monday.com.</p>
+  </div>
+  <div class="figs">
+    <div><b id="fVel">–</b><span>units at Velociti</span></div>
+    <div><b id="fTeam">–</b><span>units with team</span></div>
+    <div class="hotf"><b id="fShort">–</b><span>parts short</span></div>
+    <div><b id="fOpen">–</b><span>open requests</span></div>
+  </div>
+</header>
+<nav role="tablist" id="tabs">
+  <button role="tab" data-t="stock" aria-selected="true">Stock</button>
+  <button role="tab" data-t="dep" aria-selected="false">Deployments</button>
+  <button role="tab" data-t="count" aria-selected="false">Count &amp; receive</button>
+  <button role="tab" data-t="new" aria-selected="false">New request</button>
+  <button role="tab" data-t="reqs" aria-selected="false">Open requests</button>
+  <button role="tab" data-t="log" aria-selected="false">Activity</button>
+  <span class="sp"></span>
+  <span class="meta" id="fresh">Not loaded</span>
+  <button id="reload" title="Reload from monday.com">Refresh</button>
+</nav>
+
+<style>
+#banner{margin:14px max(4vw,16px) 0;padding:12px 16px;border-radius:10px;background:var(--hotbg);display:none}
+#banner.show{display:block}
+#banner.okb{background:color-mix(in srgb,var(--ok) 18%,var(--card))}
+.panel{display:none}.panel.on{display:block}
+.bar-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{border-color:var(--sel);background:var(--sel);color:#fff}
+input[type=search],input[type=text],input[type=number],input[type=date],select,textarea{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;min-height:40px}
+textarea{width:100%;min-height:84px;resize:vertical}
+.sheet{background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:10px 10px;border-bottom:2px solid var(--teal);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.grp td{background:var(--soft);font:700 14px Raleway,sans-serif;color:var(--ok);padding-top:14px}
+tr.rowc{cursor:pointer}
+tr.rowc:hover td{background:var(--soft)}
+.pn{font-family:Roboto,sans-serif;font-weight:500;font-size:13px;color:var(--mute);white-space:nowrap}
+.nm{font-weight:500}
+.meter{position:relative;height:12px;border-radius:3px;background:color-mix(in srgb,var(--line) 70%,transparent);min-width:110px}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:3px}
+.meter s{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--hot);border-radius:2px}
+.neg{color:var(--hot);font-weight:700}
+.tag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.tag.hot{border-color:var(--hot);color:var(--hot)}
+.tag.ok{border-color:var(--ok);color:var(--ok)}
+.detail td{background:var(--soft);padding:14px 16px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 24px}
+.dgrid h3{font-size:15px;margin-bottom:6px}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:14px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+@media(max-width:600px){.hide-s{display:none}td,th{padding:8px 6px}.meter{min-width:60px}}
+</style>
+<div id="banner" role="status"></div>
+
+<section class="panel on band" id="p-stock">
+  <div class="bar-row">
+    <div class="chips" id="horizon" aria-label="Demand window">
+      <button class="chip" data-h="30">Next 30 days</button>
+      <button class="chip" data-h="60" aria-pressed="true">Next 60 days</button>
+      <button class="chip" data-h="120">Next 120 days</button>
+      <button class="chip" data-h="9999">All planned</button>
+    </div>
+    <div class="chips" id="view">
+      <button class="chip" data-v="dev" aria-pressed="true">Devices &amp; builds</button>
+      <button class="chip" data-v="bp">Build parts</button>
+      <button class="chip" data-v="kit">Kits &amp; tools</button>
+    </div>
+    <input type="search" id="q" placeholder="Search part or P/N" aria-label="Search parts">
+  </div>
+  <div class="sheet"><div class="scroll"><table id="stockT">
+    <thead><tr><th>Part</th><th class="num">Velociti</th><th class="num hide-s">Team</th><th class="num">Total</th><th class="num">Needed</th><th class="num">Net</th><th class="hide-s" style="width:22%">Stock vs. need</th></tr></thead>
+    <tbody><tr><td colspan="7" class="empty">Loading from monday.com…</td></tr></tbody>
+  </table></div></div>
+  <p class="mute" style="font-size:13px">Needed = quantities on Equipment Manager subitems for projects in Needs Review, Ready to Deploy, Active Planning and In Queue that are not yet shipped, deployed or N/A, dated by the account's IoT (or valve) deployment start. Net = total on hand minus needed. Velociti column subtracts nothing; open-request commitments show in each part's detail. <span id="unmapped"></span></p>
+</section>
+
+<style>
+.tl{padding:12px 14px 6px}
+.tlh,.tlr{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr);gap:10px;align-items:center}
+.tlh{font-size:12px;color:var(--mute);margin-bottom:4px}
+.tlr{min-height:30px;border-top:1px solid var(--line)}
+.tlr .nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ltrk{position:relative;height:30px}
+.ticks{position:relative;height:16px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.tday{position:absolute;top:0;bottom:0;width:2px;background:var(--valve);opacity:.7}
+.mk{position:absolute;height:10px;border-radius:5px;min-width:10px;border:2px solid var(--c);background:var(--c)}
+.mk.est{background:repeating-linear-gradient(45deg,var(--c) 0 3px,transparent 3px 6px)}
+.mk.unk{background:transparent;border-style:dashed}
+.mk.done{opacity:.35}
+.mk.iot{--c:var(--iot);top:2px}.mk.valve{--c:var(--valve);top:11px}.mk.cam{--c:var(--cam);top:20px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);align-items:center}
+.lg i{display:inline-block;width:18px;height:10px;border-radius:5px;margin-right:5px;vertical-align:middle;border:2px solid var(--c);background:var(--c)}
+.lg i.est{background:repeating-linear-gradient(45deg,var(--c) 0 3px,transparent 3px 6px)}.lg i.unk{background:transparent;border-style:dashed}
+.dcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px}
+.dcard>header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;padding:0}
+.dcard h3{font-size:19px}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+.lane{border:1px solid var(--line);border-radius:10px;padding:8px 10px;border-left:5px solid var(--c)}
+.lane.iot{--c:var(--iot)}.lane.valve{--c:var(--valve)}.lane.cam{--c:var(--cam)}
+.lane b{display:block;font:700 16px Raleway,sans-serif}
+.lane small{color:var(--mute)}
+.acts{list-style:none;margin:0;padding:0}
+.acts li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.acts li .tx{flex:1}
+.acts li .dt{white-space:nowrap;font-size:13px}
+.acts li.over .dt,.acts li.over .tx b{color:var(--hot)}
+.acts .btn{min-height:32px;padding:4px 10px;font-size:13px}
+.newb{background:var(--valve);color:#fff;border-radius:99px;font-size:12px;padding:1px 8px}
+details summary{cursor:pointer;font-weight:600;margin-top:8px}
+#dlist td{padding:7px 8px}
+#dlist input[type=date]{min-height:36px;padding:4px 6px;font-size:15px;width:150px}
+#dlist select{min-height:36px;padding:4px 6px;font-size:15px}
+#dlist tr.dirty td{background:color-mix(in srgb,var(--valve) 12%,var(--card))}
+#dlist tr.pfirst td{border-top:2px solid var(--ink)}
+#dlist .why{display:flex;flex-wrap:wrap;gap:4px}
+#dlist .push{display:flex;gap:4px}
+#dlist .push .btn{min-height:32px;padding:2px 8px;font-size:13px}
+.sys{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}
+@media(max-width:700px){#dlist input[type=date]{width:130px}}
+@media(max-width:700px){.lanes{grid-template-columns:1fr}.tlh,.tlr{grid-template-columns:96px minmax(0,1fr)}}
+</style>
+<section class="panel band" id="p-dep">
+  <div class="bar-row">
+    <div class="chips" id="dstage" aria-label="Project stages">
+      <button class="chip" data-s="group_mm7etqrc" aria-pressed="false">Needs review</button>
+      <button class="chip" data-s="group_mm5af64q" aria-pressed="false">Ready to deploy</button>
+      <button class="chip" data-s="group_mm26t9j4" aria-pressed="true">Active planning</button>
+      <button class="chip" data-s="group_mm26g6ez" aria-pressed="false">In queue</button>
+    </div>
+    <div class="chips" id="dview" aria-label="View">
+      <button class="chip" data-d="list" aria-pressed="true">List</button>
+      <button class="chip" data-d="time">Timeline &amp; tasks</button>
+    </div>
+    <div class="chips" id="dwin" aria-label="Timeline window">
+      <button class="chip" data-w="45">45 days</button>
+      <button class="chip" data-w="90" aria-pressed="true">90 days</button>
+      <button class="chip" data-w="180">180 days</button>
+    </div>
+  </div>
+  <div class="lg"><span><i style="--c:var(--iot)"></i>Sensors (IoT)</span><span><i style="--c:var(--valve)"></i>Valves</span><span><i style="--c:var(--cam)"></i>Cameras</span><span>Solid = confirmed, shipped or deployed · <i class="est" style="--c:var(--mute)"></i>estimate · <i class="unk" style="--c:var(--mute)"></i>unknown</span><span id="dseen"></span></div>
+  <div id="dlistWrap">
+    <div class="bar-row" style="margin-top:10px">
+      <span class="mute" style="font-size:14px">Sort by</span>
+      <div class="chips" id="dsort" aria-label="Sort by">
+        <button class="chip" data-o="any" aria-pressed="true">Next deployment</button>
+        <button class="chip" data-o="iot">Sensor (IoT) date</button>
+        <button class="chip" data-o="valve">Valve date</button>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="onlySys" style="width:20px;height:20px"> Only that system</label>
+    </div>
+    <div class="bar-row">
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="attn" style="width:20px;height:20px"> Needs attention only</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="nodate" style="width:20px;height:20px"> Include systems with no date</label>
+      <span class="sp" style="flex:1"></span>
+      <span id="bulk" class="mute" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Selected: <b id="selN">0</b>
+        <button class="btn" data-bpush="d14" disabled>+2 wk</button><button class="btn" data-bpush="m1" disabled>+1 mo</button><button class="btn" data-bpush="m3" disabled>+3 mo</button>
+        <span><b id="dirtyN">0</b> unsaved</span><button class="btn pri" id="saveAll" disabled>Save all</button></span>
+    </div>
+    <div class="sheet"><div class="scroll"><table id="dlist"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table></div></div>
+  </div>
+  <div id="dtimeWrap" hidden>
+  <div class="sheet tl" id="tl" style="margin-top:10px"><p class="empty">Loading…</p></div>
+  <div id="depList"></div>
+  </div>
+  <p class="mute" style="font-size:13px">Dates and statuses come from each project's Accounts item (IoT, Valve and Camera Deployment Date and Deploy Status). Tasks come from the account's subitems; overdue ones are flagged in red. Suggested actions are worked out from dates, statuses, the equipment plan and open Velociti requests. The page re-reads Accounts every 5 minutes while open.</p>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:20px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.box h2{font-size:20px;margin-bottom:10px;color:var(--ok)}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f label{font-size:13px;font-weight:600}
+.qty{width:88px;text-align:right}
+td.chg{font-weight:700}
+.sticky{position:sticky;top:8px}
+@media(max-width:860px){.two{grid-template-columns:1fr}.sticky{position:static}}
+</style>
+<section class="panel band" id="p-count">
+  <div class="two">
+    <div>
+      <div class="bar-row">
+        <div class="chips" id="cview">
+          <button class="chip" data-v="dev" aria-pressed="true">Devices &amp; builds</button>
+          <button class="chip" data-v="bp">Build parts</button>
+          <button class="chip" data-v="kit">Kits &amp; tools</button>
+        </div>
+        <input type="search" id="cq" placeholder="Search" aria-label="Search parts">
+      </div>
+      <div class="sheet"><div class="scroll"><table id="countT"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table></div></div>
+    </div>
+    <div class="box sticky">
+      <h2>Record stock</h2>
+      <div class="f"><label for="cmode">What happened</label>
+        <select id="cmode">
+          <option value="count">Physical count (set on-hand)</option>
+          <option value="recv">Received shipment (+)</option>
+          <option value="out">Removed / used (−)</option>
+          <option value="xfer">Transfer to another location</option>
+        </select></div>
+      <div class="f"><label for="cloc">Location</label><select id="cloc"></select></div>
+      <div class="f" id="xferTo" hidden><label for="cto">Send to</label><select id="cto"></select></div>
+      <div class="f"><label for="cnote">Note (PO, tracking, who counted)</label><input type="text" id="cnote" placeholder="e.g. Velociti count from Colton"></div>
+      <div class="f"><label for="who">Your name</label><input type="text" id="who" placeholder="Name for the log"></div>
+      <p class="mute" style="font-size:13px;margin:0 0 8px">Saving also updates QTY Assigned on the location's inventory row in Equipment Manager (e.g. # Lisa Inventory (IL)), adding a line if the part isn't listed.</p>
+      <p id="csum" class="mute">No changes yet.</p>
+      <div class="bar-row"><button class="btn pri" id="csave" disabled>Save to monday.com</button><button class="btn" id="cclear">Clear</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#lines td{padding:6px 8px}
+#lines tr.grp th{background:var(--soft);text-align:left;font-size:13px;padding:6px 8px}
+#lines tr.on td{background:rgba(23,134,140,.07)}
+.av{font-size:13px}
+.addr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.addr{grid-template-columns:1fr}}
+pre.mail{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12px;font-size:13px;max-height:320px;overflow:auto}
+</style>
+<section class="panel band" id="p-new">
+  <div class="two">
+    <div>
+      <div class="box" style="margin-bottom:16px">
+        <div class="f"><label for="proj">Project (Equipment Manager)</label>
+          <select id="proj"><option value="">Choose a project…</option></select></div>
+        <p class="mute" id="projInfo" style="margin:0;font-size:14px">Approved items only. Picking a project fills quantities from its equipment plan; enter a quantity on any line to include it.</p>
+      </div>
+      <div class="sheet"><div class="scroll"><table id="lines">
+        <thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Free at source</th></tr></thead>
+        <tbody><tr><td colspan="3" class="empty">Loading the approved list…</td></tr></tbody>
+      </table></div></div>
+      <div class="bar-row" style="margin-top:10px">
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="kits" checked style="width:20px;height:20px"> Add deployment kits (1 per 10 sensors, 1 per gateway/controller)</label>
+      </div>
+    </div>
+    <div class="box sticky">
+      <h2>Velociti request</h2>
+      <div class="f"><label for="rname">Request name</label><input type="text" id="rname"></div>
+      <div class="f"><label for="rfrom">Ship from</label><select id="rfrom"></select></div>
+      <div class="f"><label for="rdue">Deliver by</label><input type="date" id="rdue"></div>
+      <div class="f"><label for="rpoc">Ship-to contact</label><textarea id="rpoc"></textarea></div>
+      <div class="f"><label for="raddr">Ship-to address</label><textarea id="raddr"></textarea></div>
+      <div class="f"><label for="rdesc">Notes for Velociti</label><textarea id="rdesc" placeholder="Avoid weekend deliveries"></textarea></div>
+      <button class="btn pri" id="rsave" disabled style="width:100%">Create request on monday.com</button>
+      <div id="rdone"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.rq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.rq header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:0}
+.rq h3{font-size:18px}
+.rq table{margin-top:8px}
+.rq .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.rq .act input{flex:1 1 220px}
+</style>
+<section class="panel band" id="p-reqs"><div id="reqList" class="empty">Loading…</div></section>
+
+<section class="panel band" id="p-log">
+  <div class="sheet"><div class="scroll"><table id="logT"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table></div></div>
+</section>
+
+<style>
+#tokenBox{position:fixed;inset:0;background:rgba(28,34,46,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#tokenBox .tb-card{background:#fff;border-radius:12px;max-width:520px;width:100%;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#tokenBox h2{margin:0 0 8px}
+#tokenBox input{width:100%;margin:6px 0 10px}
+</style>
+<script>
+/* monday.com adapter for hosting outside Claude.
+   Gives the app the same callTool(server, tool, input) interface it uses inside Claude,
+   but talks to https://api.monday.com/v2 with the user's personal API token.
+   The token is kept only in this browser (localStorage) and is never sent anywhere but monday.com. */
+(function(){
+  if(window.claude&&window.claude.use)return; // running inside Claude: use the real connector
+  const KEY="irt.monday.token";
+  const API="https://api.monday.com/v2";
+  let token=null;try{token=localStorage.getItem(KEY)}catch(e){}
+  const err=(code,message)=>({code,message});
+
+  async function gql(query,variables){
+    if(!token)throw err("needs_reauth","No monday.com token");
+    let r;
+    try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","Authorization":token},body:JSON.stringify({query,variables:variables||{}})});}
+    catch(e){throw err("network","Couldn't reach monday.com")}
+    if(r.status===401||r.status===403)throw err("needs_reauth","Token rejected");
+    let j;try{j=await r.json()}catch(e){throw err("tool_error","monday.com sent an unreadable answer ("+r.status+")")}
+    if(j.errors&&j.errors.length){const m=j.errors.map(x=>x.message).join("; ");if(/not authenticated|unauthorized|invalid token/i.test(m))throw err("needs_reauth",m);throw err("tool_error",m)}
+    if(j.error_message)throw err("tool_error",j.error_message);
+    return j.data;
+  }
+
+  const CV=`column_values(ids:$cols){ id type text value ... on BoardRelationValue{ linked_items{ id name } } }`;
+  function normCols(list){
+    const o={};(list||[]).forEach(c=>{
+      if(c.type==="board_relation")o[c.id]=(c.linked_items||[]).map(x=>({id:String(x.id),name:x.name}));
+      else if(c.type==="doc"||c.type==="direct_doc"){try{o[c.id]=c.value?JSON.parse(c.value):null}catch(e){o[c.id]=null}}
+      else if(c.type==="checkbox"){let v=null;try{v=c.value?JSON.parse(c.value):null}catch(e){}o[c.id]=v&&(v.checked===true||v.checked==="true")?"v":null}
+      else o[c.id]=c.text===""?null:c.text;
+    });return o;
+  }
+  function normItem(it,withCols,withGroup){
+    const o={id:String(it.id),name:it.name};
+    if(it.parent_item)o.parent_item_id=String(it.parent_item.id);
+    if(withGroup!==false&&it.group)o.group={id:it.group.id,title:it.group.title};
+    if(withCols)o.column_values=normCols(it.column_values);
+    if(it.subitems)o.subitems=it.subitems.map(s=>normItem(s,withCols,false));
+    return o;
+  }
+  function itemFields(a){
+    const cols=a.includeColumns?CV:"";
+    const sub=a.includeSubItems?`subitems{ id name ${cols} }`:"";
+    return `id name parent_item{ id } group{ id title } ${cols} ${sub}`;
+  }
+
+  async function getItems(a){
+    const vars=a.includeColumns?{cols:a.columnIds&&a.columnIds.length?a.columnIds:null}:{};const cd=a.includeColumns?",$cols:[String!]":"";
+    if(a.itemIds&&a.itemIds.length){
+      const d=await gql(`query($ids:[ID!]${cd}){ items(ids:$ids,limit:100){ ${itemFields(a)} } }`,{...vars,ids:a.itemIds.map(String)});
+      return {items:(d.items||[]).map(i=>normItem(i,a.includeColumns,a.includeGroup)),pagination:{has_more:false,nextCursor:null}};
+    }
+    const limit=Math.min(a.limit||25,500);let page;
+    if(a.cursor){
+      const d=await gql(`query($c:String!,$l:Int!${cd}){ next_items_page(cursor:$c,limit:$l){ cursor items{ ${itemFields(a)} } } }`,{...vars,c:a.cursor,l:limit});
+      page=d.next_items_page;
+    }else{
+      const qp={};
+      if(a.filters&&a.filters.length)qp.rules=a.filters.map(f=>({column_id:f.columnId,operator:f.operator||"any_of",compare_value:f.compareValue===undefined?[]:f.compareValue}));
+      if(a.filtersOperator)qp.operator=a.filtersOperator;
+      if(a.orderBy&&a.orderBy.length)qp.order_by=a.orderBy.map(o=>({column_id:o.columnId,direction:o.direction||"asc"}));
+      const d=await gql(`query($b:[ID!],$l:Int!,$qp:ItemsQuery${cd}){ boards(ids:$b){ items_page(limit:$l,query_params:$qp){ cursor items{ ${itemFields(a)} } } } }`,{...vars,b:[String(a.boardId)],l:limit,qp:Object.keys(qp).length?qp:null});
+      page=d.boards&&d.boards[0]&&d.boards[0].items_page;
+    }
+    page=page||{items:[],cursor:null};
+    return {items:page.items.map(i=>normItem(i,a.includeColumns,a.includeGroup)),pagination:{has_more:!!page.cursor,nextCursor:page.cursor}};
+  }
+
+  const SET=`mutation($b:ID!,$i:ID!,$v:JSON!){ change_multiple_column_values(board_id:$b,item_id:$i,column_values:$v,create_labels_if_missing:true){ id } }`;
+  async function boardOf(itemId){const d=await gql(`query($i:[ID!]){ items(ids:$i){ board{ id } } }`,{i:[String(itemId)]});return d.items[0].board.id}
+
+  const tools={
+    get_board_items_page:getItems,
+    async update_items(a){
+      const results=[];let failed=0;
+      for(const u of a.updates||[]){
+        try{const b=u.boardId||a.boardId||await boardOf(u.itemId);await gql(SET,{b:String(b),i:String(u.itemId),v:u.columnValues});results.push({item_id:String(u.itemId)})}
+        catch(e){failed++;results.push({message:e.message||String(e)})}
+      }
+      return {summary:{failed},results};
+    },
+    async create_items(a){
+      const results=[];let failed=0;
+      for(const it of a.items||[]){
+        try{
+          let id;
+          if(it.parentItemId){const d=await gql(`mutation($p:ID!,$n:String!,$v:JSON){ create_subitem(parent_item_id:$p,item_name:$n,column_values:$v,create_labels_if_missing:true){ id } }`,{p:String(it.parentItemId),n:it.name,v:it.columnValues||null});id=d.create_subitem.id}
+          else{const d=await gql(`mutation($b:ID!,$n:String!,$v:JSON,$g:String){ create_item(board_id:$b,item_name:$n,column_values:$v,group_id:$g,create_labels_if_missing:true){ id } }`,{b:String(a.boardId),n:it.name,v:it.columnValues||null,g:it.groupId||null});id=d.create_item.id}
+          results.push({item_id:String(id)});
+        }catch(e){failed++;results.push({message:e.message||String(e)})}
+      }
+      return {summary:{failed},results};
+    },
+    async create_item(a){
+      const d=await gql(`mutation($b:ID!,$n:String!,$v:JSON,$g:String){ create_item(board_id:$b,item_name:$n,column_values:$v,group_id:$g,create_labels_if_missing:true){ id } }`,{b:String(a.boardId),n:a.name,v:a.columnValues||null,g:a.groupId||null});
+      return {item_id:String(d.create_item.id)};
+    },
+    async change_item_column_values(a){await gql(SET,{b:String(a.boardId),i:String(a.itemId),v:a.columnValues});return {item_id:String(a.itemId)}},
+    async get_user_context(){const d=await gql(`query{ me{ id name } }`);return {user:{id:String(d.me.id),name:d.me.name}}},
+    async read_docs(a){
+      const lim=a.blocks_limit||25,pg=a.blocks_page||1;
+      const d=await gql(`query($o:[ID!],$l:Int,$p:Int){ docs(object_ids:$o){ id object_id name blocks(limit:$l,page:$p){ id type content parent_block_id position } } }`,{o:(a.ids||[]).map(String),l:lim,p:pg});
+      return {data:(d.docs||[]).map(doc=>({id:String(doc.id),object_id:String(doc.object_id),name:doc.name,
+        blocks:(doc.blocks||[]).map(b=>({...b,content:typeof b.content==="string"?b.content:JSON.stringify(b.content||{})})),
+        blocks_pagination:{current_page:pg,has_more_pages:(doc.blocks||[]).length>=lim}}))};
+    },
+    async update_doc(a){
+      let docId=a.doc_id;
+      if(!docId){const d=await gql(`query($o:[ID!]){ docs(object_ids:$o){ id } }`,{o:[String(a.object_id)]});docId=d.docs&&d.docs[0]&&d.docs[0].id;if(!docId)throw err("tool_error","Doc not found")}
+      const out=[];
+      for(const op of a.operations||[]){
+        try{
+          if(op.operation_type==="add_markdown_content")await gql(`mutation($d:ID!,$m:String!,$a:String){ add_content_to_doc_from_markdown(docId:$d,markdown:$m,afterBlockId:$a){ success } }`,{d:String(docId),m:op.markdown,a:op.after_block_id||null});
+          else if(op.operation_type==="delete_blocks"){for(const id of op.block_ids)await gql(`mutation($i:String!){ delete_doc_block(block_id:$i){ id } }`,{i:id})}
+          else if(op.operation_type==="set_name")await gql(`mutation($d:ID!,$n:String!){ update_doc_name(docId:$d,name:$n) }`,{d:String(docId),n:op.name});
+          out.push("[OK] "+op.operation_type);
+        }catch(e){out.push("[FAILED] "+op.operation_type+": "+(e.message||e));break}
+      }
+      return out.join("\n");
+    }
+  };
+
+  const client={async callTool(server,tool,input){
+    const f=tools[tool];if(!f)throw err("blocked_by_policy","Unsupported tool "+tool);
+    return {payload:await f(input||{})};
+  }};
+
+  function askToken(){
+    return new Promise(res=>{
+      const w=document.createElement("div");
+      w.id="tokenBox";
+      w.innerHTML=`<div class="tb-card" role="dialog" aria-labelledby="tbH">
+        <h2 id="tbH">Connect to monday.com</h2>
+        <p>Paste your personal monday.com API token. In monday.com: click your profile picture → <b>Developers</b> → <b>My access tokens</b> → <b>Show</b> → copy.</p>
+        <p class="mute">The token stays in this browser only. The page uses it to read and update the same boards you can see in monday.com.</p>
+        <input type="password" id="tbIn" autocomplete="off" placeholder="eyJhbGciOi…" aria-label="monday.com API token">
+        <p id="tbErr" class="neg" hidden></p>
+        <div class="bar-row"><button class="btn pri" id="tbGo">Connect</button></div></div>`;
+      document.body.appendChild(w);
+      const go=async()=>{
+        const v=document.getElementById("tbIn").value.trim();if(!v)return;
+        token=v;
+        try{const d=await gql(`query{ me{ id name } }`);try{localStorage.setItem(KEY,v)}catch(e){}w.remove();res(client)}
+        catch(e){token=null;const m=document.getElementById("tbErr");m.hidden=false;m.textContent="monday.com didn't accept that token. Copy it again from Developers → My access tokens."}
+      };
+      document.getElementById("tbGo").onclick=go;
+      document.getElementById("tbIn").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+    });
+  }
+
+  window.IRT_STANDALONE=true;
+  window.IRT_RESET_TOKEN=()=>{try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
+  window.claude={use:async(cap)=>{if(cap!=="mcp")return null;if(token)return client;return askToken()}};
+})();
+
+</script>
+<script>
+{
+const S="monday.com", ACCT="https://insightrisktec.monday.com";
+const B={parts:18443351675,mov:18443352137,req:18435111203,em:18407540019,emsub:18407540086,acc:9554269814};
+const P={pn:"text_mm9wpbd3",cat:"color_mm9wyejv",typ:"dropdown_mm9wmf94",life:"color_mm9wcnn6",cost:"numeric_mm9wpj49",rop:"numeric_mm9w99n5",last:"date_mm9w5j6g",em:"long_text_mm9w54k0",bom:"long_text_mm9w5w0x",notes:"long_text_mm9w5c38",req:"boolean_mm9xdd50"};
+const LOC=[["vel","Velociti (KC)","numeric_mm9wqhgj"],["matt","Matt (NH)","numeric_mm9wmqw5"],["ct","CT HQ","numeric_mm9wcdj5"],["nyc","NYC Office","numeric_mm9w3389"],["jon","Jon (NC)","numeric_mm9whv61"],["bret","Bret (TX)","numeric_mm9w1tm9"],["zach","Zach (NJ)","numeric_mm9w8t1c"],["lisa","Lisa (IL)","numeric_mm9watp9"],["nel","Nelson (IN)","numeric_mm9wxbhv"],["wes","Wesbuilt (NYC)","numeric_mm9w7r3v"]].map(([k,n,c])=>({k,n,c}));
+const M={type:"color_mm9wwkrg",part:"board_relation_mm9wygfz",pn:"text_mm9wsryh",qty:"numeric_mm9w1kgq",loc:"dropdown_mm9whcfq",bal:"numeric_mm9wf82q",req:"board_relation_mm9wykfn",acc:"board_relation_mm9wh8kw",date:"date_mm9wgvw2",by:"text_mm9wfcsr",note:"long_text_mm9wf7yy"};
+const R={st:"color_mm82hq9n",rdate:"date_mm82zfvv",due:"timerange_mm9pz544",proj:"dropdown_mm82dhjm",poc:"long_text_mm82wawz",addr:"long_text_mm828anc",desc:"long_text_mm82yge1",transit:"long_text_mm91smtr",acc:"board_relation_mm9w3ha",plan:"board_relation_mm9wvszy",from:"dropdown_mm9wkf67"};
+const RS={pn:"text_mm9wtg3w",qty:"numeric_mm9wvam4",part:"board_relation_mm9wms6d",st:"color_mm9whszf"};
+const ES={type:"dropdown_mm2668ke",need:"numeric_mm269dqa",st:"color_mm26gss4",vreq:"board_relation_mm9xdkd0",vref:"text_mm9x8ks4"};
+const A={addr:"location_mm21gnzm",attn:"long_text_mm21hjhd",st:"color_mktbs7ea",iot:"timerange_mm7hxvvh",valve:"timerange_mm7h4vnq",cam:"timerange_mm7hxrea",iotSt:"color_mktcpdnj",valveSt:"color_mm7h5nwp",camSt:"color_mm7h2kcz",dep:"dropdown_mm7h4y9j",em:"board_relation_mm7h8az7",upd:"pulse_updated_mm6bxbhn",prov:"dropdown_mkt516p",camProv:"dropdown_mkt5exq8"};
+const AT={board:9645250782,st:"color_mm732ass",date:"date_mm73epgd",notes:"long_text_mm7p375c"};
+const LANES=[["iot","Sensors (IoT)","iot","iotSt"],["valve","Valves","valve","valveSt"],["cam","Cameras","cam","camSt"]];
+const ACTIVE={group_mm7etqrc:"Needs review",group_mm5af64q:"Ready to deploy",group_mm26t9j4:"Active planning",group_mm26g6ez:"In queue"};
+const DONE_HW=new Set(["Shipped","Deployed","N/A"]);
+const VIEWS={dev:["Deployable Device","Velociti Build","Placeholder","Vendor-Supplied"],bp:["Raw Device","Component","Label / Print"],kit:["Deployment Kit","Kit Consumable","Tool"]};
+const SENSOR_TYPES=new Set(["Water Sensor","Heat Sensor","Intrusion Sensor"]);
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const dayDiff=s=>{if(!s)return null;const [y,m,d]=s.split("-").map(Number);const t=new Date(y,m-1,d),n=new Date();n.setHours(0,0,0,0);return Math.round((t-n)/864e5)};
+const rangeOf=tl=>{const m=String(tl||"").match(/\d{4}-\d\d-\d\d/g);return m?{a:m[0],b:m[1]||m[0]}:null};
+const startOf=tl=>tl&&typeof tl==="string"?(tl.match(/\d{4}-\d\d-\d\d/)||[])[0]||null:null;
+const norm=s=>String(s||"").toLowerCase().replace(/\((copy|velociti|sep[^)]*)\)|\[[^\]]*\]/g," ").replace(/\s+/g," ").trim();
+const link=(b,id)=>`${ACCT}/boards/${b}/pulses/${id}`;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("irtinv."+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem("irtinv."+k,JSON.stringify(v))}catch(e){}}};
+
+let mcp=null;
+const D={parts:[],byId:{},byPn:{},emMap:{},projects:[],acc:{},demand:{},unmapped:{},reqs:[],moves:[],committed:{}};
+const UI={h:60,v:"dev",q:"",cv:"dev",cq:"",open:null,count:{},lines:[]};
+
+function banner(msg,ok){const b=$("#banner");b.textContent=msg;b.className=msg?("show"+(ok?" okb":"")):"";}
+function errText(e){const c=e&&e.code;return ({needs_reauth:(window.IRT_STANDALONE?"monday.com rejected your token. Use \"Change monday token\" at the bottom of the page and paste a new one.":"Your monday.com connection has lapsed. Reconnect monday.com in claude.ai Settings → Connectors, then press Refresh."),server_not_connected:"Add the monday.com connector in claude.ai Settings → Connectors to use this page.",selection_required:"Choose which monday.com connection this page should use when Claude asks, then press Refresh.",not_in_manifest:"monday.com access is switched off for this page. Allow it from the page's connector settings.",blocked_by_policy:"That monday.com tool isn't available to this page.",approval_required:"monday.com needs your approval for this. Press the button again and choose Allow.",response_too_large:"monday.com returned more data than the page can take.",tool_error:"monday.com refused the change: "+(e.message||"").slice(0,240)})[c]||("monday.com didn't answer ("+(c||"error")+"). Press Refresh to try again.")}
+
+async function call(tool,input,fresh){
+  const r=await mcp.callTool(S,tool,input,fresh?{cache:false}:undefined);
+  let p=r.payload; if(typeof p==="string"){try{p=JSON.parse(p)}catch(e){}} return p;
+}
+async function allItems(boardId,args){
+  let out=[],cursor=null,guard=0;
+  const keep={...args};delete keep.filters;
+  do{const p=await call("get_board_items_page",cursor?{boardId,cursor,limit:250,includeColumns:true,...keep}:{boardId,limit:250,includeColumns:true,...args},true);
+    out=out.concat(p.items||[]); cursor=p.pagination&&p.pagination.has_more?p.pagination.nextCursor:null;}while(cursor&&++guard<20);
+  return out;
+}
+
+async function loadParts(){
+  const items=await allItems(B.parts,{});
+  D.parts=items.map(it=>{const c=it.column_values||{};const o={id:it.id,name:it.name,group:it.group&&it.group.title,pn:c[P.pn]||"",cat:c[P.cat]||"",typ:c[P.typ]||"",life:c[P.life]||"",cost:num(c[P.cost]),rop:num(c[P.rop]),last:c[P.last]||"",em:(c[P.em]||"").split("\n").map(norm).filter(Boolean),emRaw:(c[P.em]||"").split("\n").map(x=>x.trim()).filter(Boolean),bom:(c[P.bom]||"").split("\n").map(l=>l.match(/^\s*([A-Z0-9-]+)\s*x\s*([\d.]+)/i)).filter(Boolean).map(m=>({pn:m[1].toUpperCase(),q:num(m[2])})),notes:c[P.notes]||"",req:!!c[P.req]&&!/^(false|)$/i.test(String(c[P.req]).trim()),loc:{}};
+    LOC.forEach(L=>o.loc[L.k]=num(c[L.c])); o.total=LOC.reduce((s,L)=>s+o.loc[L.k],0); return o;});
+  const GO=["Deployable Devices","Valves & Flow Meters","Build Parts (Velociti)","Deployment Kits & Tools","Placeholders & Vendor-Supplied (not stocked)"];
+  D.parts=D.parts.map((p,i)=>[p,i]).sort((a,b)=>((GO.indexOf(a[0].group)+9)%(GO.length+9))-((GO.indexOf(b[0].group)+9)%(GO.length+9))||a[1]-b[1]).map(x=>x[0]);
+  D.byId={};D.byPn={};D.emMap={};
+  D.parts.forEach(p=>{D.byId[p.id]=p;if(p.pn)D.byPn[p.pn.toUpperCase()]=p;p.em.forEach(n=>D.emMap[n]=p.id);});
+}
+async function loadPlan(){
+  const [emItems,accs,subs]=await Promise.all([
+    allItems(B.em,{columnIds:["board_relation_mm26bcwv"]}),
+    allItems(B.acc,{columnIds:[A.addr,A.attn,A.st,A.iot,A.valve,A.cam,A.iotSt,A.valveSt,A.camSt,A.dep,A.em,A.upd,A.prov,A.camProv],filters:[{columnId:A.em,operator:"is_not_empty",compareValue:[]}]}),
+    allItems(B.emsub,{includeGroup:false,columnIds:[ES.type,ES.need,ES.st],filters:[{columnId:ES.need,operator:"greater_than",compareValue:0}]})]);
+  D.acc={};accs.forEach(a=>{const c=a.column_values||{};D.acc[a.id]={id:a.id,name:a.name,addr:c[A.addr]||"",attn:c[A.attn]||"",st:c[A.st]||"",iot:startOf(c[A.iot]),valve:startOf(c[A.valve]),dep:c[A.dep]||"",
+    rng:{iot:rangeOf(c[A.iot]),valve:rangeOf(c[A.valve]),cam:rangeOf(c[A.cam])},sts:{iot:c[A.iotSt]||"",valve:c[A.valveSt]||"",cam:c[A.camSt]||""},
+    upd:c[A.upd]?Date.parse(String(c[A.upd]).replace(" UTC","Z").replace(" ","T")):0,prov:c[A.prov]||"",camProv:c[A.camProv]||""}});
+  const em={};emItems.forEach(e=>{const rel=(e.column_values||{})["board_relation_mm26bcwv"];const accId=Array.isArray(rel)&&rel[0]?rel[0].id:null;em[e.id]={id:e.id,name:e.name,gid:e.group&&e.group.id,stage:ACTIVE[e.group&&e.group.id],acc:accId?D.acc[accId]||{id:accId,name:rel[0].name}:null,lines:[]}});
+  D.unmapped={};
+  subs.forEach(s=>{const e=em[s.parent_item_id];if(!e||!e.stage)return;const c=s.column_values||{};const q=num(c[ES.need]);if(q<=0||DONE_HW.has(c[ES.st]))return;
+    const pid=D.emMap[norm(s.name)];const typ=c[ES.type]||"";
+    if(!pid){D.unmapped[s.name]=(D.unmapped[s.name]||0)+q;return;}
+    const date=(typ==="Shutoff Valve"||typ==="Flow Meter")&&e.acc&&e.acc.valve?e.acc.valve:(e.acc&&e.acc.iot)||null;
+    e.lines.push({pid,q,hw:c[ES.st]||"",typ,date,sub:s.id});});
+  D.projects=Object.values(em).filter(e=>e.stage).sort((a,b)=>(projDate(a)||"9999").localeCompare(projDate(b)||"9999"));
+}
+const projDate=e=>e.acc&&(e.acc.iot||e.acc.valve)||null;
+async function loadReqs(){
+  const its=await allItems(B.req,{includeSubItems:true,subItemLimit:50,columnIds:[R.st,R.rdate,R.due,R.proj,R.addr,R.poc,R.desc,R.transit,R.acc,R.from,RS.pn,RS.qty,RS.part,RS.st]});
+  D.reqs=its.map(it=>{const c=it.column_values||{};return {id:it.id,name:it.name,group:it.group&&it.group.title,st:c[R.st]||"",due:c[R.due]||"",proj:c[R.proj]||"",addr:c[R.addr]||"",from:c[R.from]||"",transit:c[R.transit]||"",acc:Array.isArray(c[R.acc])&&c[R.acc][0]?c[R.acc][0].id:null,
+    lines:(it.subitems||[]).map(s=>{const k=s.column_values||{};const rel=k[RS.part];return {id:s.id,name:s.name,pn:k[RS.pn]||"",q:num(k[RS.qty]),st:k[RS.st]||"",pid:Array.isArray(rel)&&rel[0]?rel[0].id:(D.byPn[(k[RS.pn]||"").toUpperCase()]||{}).id}})}});
+  D.committed={};
+  D.reqs.filter(r=>isOpen(r)).forEach(r=>{const lk=(LOC.find(L=>L.n===r.from)||LOC[0]).k;r.lines.forEach(l=>{if(l.pid&&l.st!=="Shipped"){const k=l.pid+"|"+lk;D.committed[k]=(D.committed[k]||0)+l.q}})});
+}
+const reqsFor=e=>{const key=norm(e.name).replace(/\[.*$/,"").trim().slice(0,10);const aid=e.acc&&e.acc.id;return D.reqs.filter(r=>isOpen(r)&&((aid&&r.acc===aid)||(key&&(norm(r.proj).includes(key)||norm(r.name).includes(key)))))};
+const isOpen=r=>r.group==="Hardware Requests"&&!["Complete","Canceled"].includes(r.st);
+async function loadMoves(){
+  const p=await call("get_board_items_page",{boardId:B.mov,limit:60,includeColumns:true,includeGroup:false,orderBy:[{columnId:"__creation_log__",direction:"desc"}]},true);
+  D.moves=(p.items||[]);
+}
+
+function computeDemand(){
+  D.demand={};
+  D.projects.forEach(e=>e.lines.forEach(l=>{const dd=l.date?dayDiff(l.date):null;
+    const inH=UI.h>=9999||(dd!==null&&dd<=UI.h);if(!inH)return;
+    const d=D.demand[l.pid]||(D.demand[l.pid]={q:0,by:[]});d.q+=l.q;d.by.push({p:e,q:l.q,date:l.date,hw:l.hw});}));
+}
+function buildable(p,lk){if(!p.bom.length)return null;let m=Infinity;for(const b of p.bom){const c=D.byPn[b.pn];if(!c)return null;m=Math.min(m,Math.floor((c.loc[lk]||0)/b.q))}return m===Infinity?0:m}
+
+function renderFigures(){
+  const dev=D.parts.filter(p=>VIEWS.dev.includes(p.cat));
+  $("#fVel").textContent=dev.reduce((s,p)=>s+p.loc.vel,0).toLocaleString();
+  $("#fTeam").textContent=dev.reduce((s,p)=>s+p.total-p.loc.vel,0).toLocaleString();
+  const short=D.parts.filter(p=>p.cat!=="Vendor-Supplied"&&(D.demand[p.id]||{q:0}).q>p.total);
+  $("#fShort").textContent=short.length;
+  $("#fOpen").textContent=D.reqs.filter(isOpen).length;
+  const w=UI.h>=9999?"across all planned projects":`in the next ${UI.h} days`;
+  $("#headline").textContent=short.length?`${short.length} part${short.length>1?"s":""} short ${w}`:`Stock covers every planned part ${w}`;
+  const worst=short.filter(p=>p.cat!=="Placeholder").sort((a,b)=>(D.demand[b.id].q-b.total)-(D.demand[a.id].q-a.total)).slice(0,3);
+  $("#sub").textContent=worst.length?("Biggest gaps: "+worst.map(p=>`${p.name.replace(/\s*\(.*\)$/,"")} (${D.demand[p.id].q-p.total} short)`).join("; ")+"."):"Stock by location against what upcoming projects need, live from monday.com.";
+  const um=Object.entries(D.unmapped);$("#unmapped").textContent=um.length?`Not matched to a part (add the name to the part's "Equipment Manager Names"): ${um.map(([n,q])=>`${n} ×${q}`).join(", ")}.`:"";
+}
+function renderStock(){
+  const tb=$("#stockT tbody"),q=UI.q.toLowerCase();
+  const rows=D.parts.filter(p=>VIEWS[UI.v].includes(p.cat)&&(!q||(p.name+" "+p.pn).toLowerCase().includes(q)));
+  if(!rows.length){tb.innerHTML=`<tr><td colspan="7" class="empty">No parts match.</td></tr>`;return}
+  const max=Math.max(1,...rows.map(p=>Math.max(p.total,(D.demand[p.id]||{q:0}).q)));
+  let html="",g=null;
+  rows.forEach(p=>{const d=(D.demand[p.id]||{q:0,by:[]}),net=p.total-d.q,team=p.total-p.loc.vel;
+    if(p.group!==g){g=p.group;html+=`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`}
+    const flag=p.cat==="Placeholder"?`<span class="tag">placeholder</span>`:p.cat==="Vendor-Supplied"?`<span class="tag">vendor</span>`:p.life==="End of Life"?`<span class="tag">EOL</span>`:(p.rop&&p.total<p.rop?`<span class="tag hot">below reorder</span>`:"");
+    html+=`<tr class="rowc" data-id="${esc(p.id)}" tabindex="0" aria-expanded="${UI.open===p.id}"><td><div class="nm">${esc(p.name)} ${flag}</div><div class="pn">${esc(p.pn||"no P/N yet")}</div></td>
+      <td class="num">${p.loc.vel||""}</td><td class="num hide-s">${team||""}</td><td class="num"><b>${p.total}</b></td><td class="num">${d.q||""}</td>
+      <td class="num ${net<0?"neg":""}">${d.q?(net>0?"+":"")+net:""}</td>
+      <td class="hide-s"><div class="meter" title="${p.total} on hand, ${d.q} needed"><i style="width:${(p.total/max*100).toFixed(1)}%"></i>${d.q?`<s style="left:calc(${(Math.min(d.q,max)/max*100).toFixed(1)}% - 1px)"></s>`:""}</div></td></tr>`;
+    if(UI.open===p.id)html+=`<tr class="detail"><td colspan="7">${detail(p,d)}</td></tr>`;});
+  tb.innerHTML=html;
+}
+function detail(p,d){
+  const locs=LOC.filter(L=>p.loc[L.k]).map(L=>`<span>${esc(L.n)}</span><span class="num">${p.loc[L.k]}</span>`).join("")||`<span class="mute">None on hand</span><span></span>`;
+  const com=LOC.map(L=>[L,D.committed[p.id+"|"+L.k]||0]).filter(x=>x[1]).map(([L,q])=>`<span>${esc(L.n)}</span><span class="num">${q}</span>`).join("");
+  const by=d.by.slice().sort((a,b)=>(a.date||"9").localeCompare(b.date||"9")).map(x=>`<span>${esc(x.p.name)} <span class="mute">· ${esc(x.date||"no date")} · ${esc(x.hw||"?")}</span></span><span class="num">${x.q}</span>`).join("")||`<span class="mute">No demand in this window</span><span></span>`;
+  const bv=buildable(p,"vel");
+  const bom=p.bom.length?`<div><h3>Build at Velociti</h3><div class="dl">${p.bom.map(b=>{const c=D.byPn[b.pn];const have=c?c.loc.vel:0;return `<span>${esc(c?c.name:b.pn)} <span class="mute">× ${b.q}</span></span><span class="num ${have<b.q?"neg":""}">${have}</span>`}).join("")}</div><p style="margin:8px 0 0"><b>${bv??0}</b> more can be built from parts on hand at Velociti.</p></div>`:"";
+  return `<div class="dgrid"><div><h3>On hand by location</h3><div class="dl">${locs}</div>${p.last?`<p class="mute" style="font-size:13px;margin:6px 0 0">Last count ${esc(p.last)}</p>`:""}</div>
+    <div><h3>Needed by project</h3><div class="dl">${by}</div></div>
+    <div><h3>Committed on open requests</h3><div class="dl">${com||`<span class="mute">None</span><span></span>`}</div>${p.notes?`<p class="mute" style="font-size:13px;margin:8px 0 0">${esc(p.notes)}</p>`:""}<p style="margin:8px 0 0"><a href="${link(B.parts,p.id)}" target="_blank" rel="noopener">Open in monday.com</a></p></div>${bom}</div>`;
+}
+
+/* ---------- count ---------- */
+function locOpts(sel,skip){sel.innerHTML=LOC.filter(L=>L.k!==skip).map(L=>`<option value="${L.k}">${esc(L.n)}</option>`).join("")}
+function renderCount(){
+  const lk=$("#cloc").value||"vel",mode=$("#cmode").value,q=UI.cq.toLowerCase();
+  const rows=D.parts.filter(p=>VIEWS[UI.cv].includes(p.cat)&&p.cat!=="Placeholder"&&p.cat!=="Vendor-Supplied"&&(!q||(p.name+" "+p.pn).toLowerCase().includes(q)));
+  const head=`<thead><tr><th>Part</th><th class="num">Now</th><th class="num">${mode==="count"?"Counted":"Qty"}</th><th class="num">After</th></tr></thead>`;
+  $("#countT").innerHTML=head+"<tbody>"+(rows.map(p=>{const cur=p.loc[lk],v=UI.count[p.id];const after=afterVal(cur,v,mode);
+    return `<tr><td><div class="nm">${esc(p.name)}</div><div class="pn">${esc(p.pn||"no P/N")}</div></td><td class="num">${cur}</td>
+    <td class="num"><input class="qty" type="number" min="0" step="1" inputmode="numeric" data-id="${esc(p.id)}" id="c-${esc(p.id)}" value="${v??""}" aria-label="${esc(p.name)}"></td>
+    <td class="num chg ${after!==null&&after<0?"neg":""}">${after===null?"":after}</td></tr>`}).join("")||`<tr><td colspan="4" class="empty">No parts match.</td></tr>`)+"</tbody>";
+  summarize();
+}
+const afterVal=(cur,v,mode)=>v===undefined||v===""||v===null?null:mode==="count"?Number(v):mode==="recv"?cur+Number(v):cur-Number(v);
+function changes(){const lk=$("#cloc").value,mode=$("#cmode").value;
+  return Object.entries(UI.count).filter(([,v])=>v!==""&&v!==null&&v!==undefined).map(([id,v])=>{const p=D.byId[id];const cur=p.loc[lk];const after=afterVal(cur,v,mode);return {p,cur,v:Number(v),after,delta:after-cur}}).filter(c=>c.p&&(mode==="count"||c.v!==0));}
+function summarize(){const ch=changes(),mode=$("#cmode").value;
+  const bad=ch.some(c=>c.after<0);
+  $("#csum").innerHTML=ch.length?`${ch.length} part${ch.length>1?"s":""} · ${mode==="count"?"net change "+fmtSigned(ch.reduce((s,c)=>s+c.delta,0)):ch.reduce((s,c)=>s+c.v,0)+" units"}${bad?` · <span class="neg">some would go below zero</span>`:""}`:"No changes yet.";
+  $("#csave").disabled=!ch.length||bad;}
+const fmtSigned=n=>(n>0?"+":"")+n;
+async function saveCount(){
+  const btn=$("#csave");btn.disabled=true;btn.textContent="Saving…";
+  const mode=$("#cmode").value,lk=$("#cloc").value,to=$("#cto").value,note=$("#cnote").value.trim(),who=$("#who").value.trim();store.set("who",who);
+  try{
+    await loadParts();
+    const L=LOC.find(x=>x.k===lk),T=LOC.find(x=>x.k===to);
+    const ch=changes();
+    if(ch.some(c=>c.after<0))throw {code:"local",message:"Stock changed since you started; a location would go below zero. Check the numbers."};
+    const upd={},mv=[];
+    ch.forEach(c=>{const p=c.p;upd[p.id]=upd[p.id]||{};upd[p.id][L.c]=String(c.after);if(mode==="count")upd[p.id][P.last]={date:today()};
+      const type=mode==="count"?"Count":mode==="recv"?"Received":mode==="xfer"?"Transfer":"Adjustment";
+      mv.push(moveItem(type,p,c.delta,L,c.after,note+(mode==="xfer"?` (to ${T.n})`:""),who));
+      if(mode==="xfer"){const nb=p.loc[to]+c.v;upd[p.id][T.c]=String(nb);mv.push(moveItem("Transfer",p,c.v,T,nb,note+` (from ${L.n})`,who));}});
+    await writeParts(upd); await writeMoves(mv);const emNote=await syncEMSafe(upd);
+    UI.count={};banner(`Saved ${ch.length} part${ch.length>1?"s":""} at ${L.n}${mode==="xfer"?" → "+T.n:""} and logged ${mv.length} movement${mv.length>1?"s":""}.`+emNote,true);
+    await refresh(true);
+  }catch(e){banner(e.code==="local"?e.message:errText(e))}
+  btn.textContent="Save to monday.com";summarize();
+}
+function moveItem(type,p,delta,L,bal,note,who,extra){
+  const cv={[M.type]:{label:type},[M.part]:{item_ids:[Number(p.id)]},[M.pn]:p.pn||"",[M.qty]:String(delta),[M.loc]:{labels:[L.n]},[M.bal]:String(bal),[M.date]:{date:today()},[M.by]:who||"",...(extra||{})};
+  if(note)cv[M.note]={text:note};
+  return {name:`${type} · ${p.pn||p.name} · ${L.n}`.slice(0,250),columnValues:JSON.stringify(cv)};
+}
+async function writeParts(upd){const u=Object.entries(upd).map(([id,cv])=>({itemId:Number(id),columnValues:JSON.stringify(cv)}));
+  for(let i=0;i<u.length;i+=40){const r=await call("update_items",{boardId:B.parts,updates:u.slice(i,i+40)});failCheck(r)}}
+async function writeMoves(mv){for(let i=0;i<mv.length;i+=20){const r=await call("create_items",{boardId:B.mov,items:mv.slice(i,i+20)});failCheck(r)}}
+/* Equipment Manager inventory rows (one parent item per location; subitems = parts, QTY Assigned = on hand) */
+const EMINV={vel:12410826625,matt:11691954690,ct:11691954855,nyc:12203624725,jon:12074687686,bret:12064102884,zach:12551650111,lisa:12312787700,nel:13105013774};
+const EMC={pn:"dropdown_mm9qwbdn",qty:"numeric_mm26sz50",type:"dropdown_mm2668ke"};
+const EM_TYPES=new Set(["Water Sensor","Network Gateway","Flow Meter","Shutoff Valve","Heat Sensor","Intrusion Sensor","Security Camera","IoT Controller","Deployment Kit"]);
+async function syncEM(upd){
+  const want=[];Object.entries(upd).forEach(([pid,cv])=>Object.entries(cv).forEach(([col,val])=>{const L=LOC.find(x=>x.c===col);if(L&&EMINV[L.k])want.push({p:D.byId[pid],L,val:Number(val)})}));
+  if(!want.length)return {upd:0,made:0,skip:0};
+  const parents=[...new Set(want.map(w=>EMINV[w.L.k]))];
+  const its=await allItems(B.em,{itemIds:parents,includeGroup:false,includeSubItems:true,subItemLimit:100,columnIds:[EMC.pn,EMC.qty]});
+  const subs={};its.forEach(it=>subs[it.id]=(it.subitems||[]).map(x=>({id:x.id,name:x.name,pn:(x.column_values||{})[EMC.pn]||""})));
+  const ups=[],mk=[];let skip=0;
+  want.forEach(({p,L,val})=>{if(!p)return;const par=String(EMINV[L.k]);const list=subs[par]||[];
+    const hit=list.find(x=>p.pn&&x.pn===p.pn)||list.find(x=>p.em.includes(norm(x.name)));
+    if(hit){ups.push({itemId:Number(hit.id),columnValues:JSON.stringify({[EMC.qty]:String(val)})});return}
+    if(!(VIEWS.dev.includes(p.cat)||p.cat==="Deployment Kit")||p.cat==="Placeholder"||p.cat==="Vendor-Supplied"){skip++;return}
+    const cv={[EMC.qty]:String(val)};if(p.pn)cv[EMC.pn]={labels:[p.pn]};if(EM_TYPES.has(p.typ))cv[EMC.type]={labels:[p.typ]};
+    mk.push({name:(p.emRaw[0]||p.name).slice(0,250),parentItemId:Number(par),columnValues:JSON.stringify(cv),createLabelsIfMissing:true});});
+  for(let i=0;i<ups.length;i+=40)failCheck(await call("update_items",{boardId:B.emsub,updates:ups.slice(i,i+40)}));
+  for(let i=0;i<mk.length;i+=20)failCheck(await call("create_items",{boardId:B.em,items:mk.slice(i,i+20)}));
+  return {upd:ups.length,made:mk.length,skip};
+}
+async function syncEMSafe(upd){try{const r=await syncEM(upd);return r.upd||r.made?` Equipment Manager inventory: ${r.upd} line${r.upd===1?"":"s"} updated${r.made?`, ${r.made} added`:""}.`:""}catch(e){return " Equipment Manager inventory was NOT updated ("+(e.code||"error")+"): update it by hand or save again."}}
+function failCheck(r){const f=r&&r.summary&&r.summary.failed;if(f)throw {code:"tool_error",message:`${f} row(s) failed: `+((r.results||[]).find(x=>!x.item_id)||{}).message};}
+
+/* ---------- new request ---------- */
+function renderProjects(){const sel=$("#proj"),cur=sel.value;
+  sel.innerHTML=`<option value="">Choose a project…</option>`+Object.entries(ACTIVE).map(([g,label])=>{const ps=D.projects.filter(e=>e.gid===g);return ps.length?`<optgroup label="${esc(label)}">${ps.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${projDate(e)?" · "+esc(projDate(e)):""}</option>`).join("")}</optgroup>`:""}).join("");
+  sel.value=cur;}
+function pickProject(){
+  const e=D.projects.find(x=>x.id===$("#proj").value);UI.proj=e||null;
+  if(!e){UI.rq={};renderLines();$("#projInfo").textContent="Approved items only. Picking a project fills quantities from its equipment plan; enter a quantity on any line to include it.";return}
+  const agg={};e.lines.forEach(l=>{if(D.byId[l.pid].cat==="Vendor-Supplied")return;agg[l.pid]=(agg[l.pid]||0)+l.q});
+  UI.rq={};const off=[];let ph=0;
+  Object.entries(agg).forEach(([pid,q])=>{const p=D.byId[pid];if(p.req)UI.rq[pid]=q;else if(p.cat==="Placeholder")ph+=q;else off.push(q+" x "+p.name)});
+  const a=e.acc||{};
+  $("#rname").value=`${e.name} - Equipment`;
+  $("#rpoc").value=a.attn||"";$("#raddr").value=a.addr||"";
+  const d=projDate(e);if(d){const [y,m,dd]=d.split("-").map(Number);let t=new Date(y,m-1,dd-5);const n=new Date();n.setHours(0,0,0,0);n.setDate(n.getDate()+3);if(t<n)t=n;$("#rdue").value=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`}
+  const dup=reqsFor(e);
+  $("#projInfo").innerHTML=`${esc(e.stage)} · ${esc(a.st||"no account status")} · deploys ${esc(d||"date not set")} · deployer ${esc(a.dep||"not set")}${ph?`<br><span class="neg">Plan has ${ph} unsized placeholder${ph>1?"s":""} (valve / flow meter / leak sensor TBD): enter the sized part below.</span>`:""}${off.length?`<br><span class="mute">Also on the plan but not on the approved list (not included): ${esc(off.join(", "))}</span>`:""}${dup.length?`<br><span class="neg">Already open for this project: ${dup.map(r=>esc(r.name)+" ("+esc(r.st)+")").join(", ")}. Remove what's already requested before sending.</span>`:""}`;
+  renderLines();
+}
+function kitLines(){if(!$("#kits").checked)return [];let sens=0,gw=0;UI.lines.forEach(l=>{const p=D.byId[l.pid];if(!p)return;if(SENSOR_TYPES.has(p.typ))sens+=l.q;if(p.typ==="Network Gateway"||p.typ==="IoT Controller")gw+=l.q;});
+  const out=[];const sk=D.byPn["DEP-00-00001"],gk=D.byPn["DEP-00-00003"];if(sk&&sens)out.push({pid:sk.id,q:Math.ceil(sens/10),auto:1});if(gk&&gw)out.push({pid:gk.id,q:gw,auto:1});return out;}
+function partOptions(sel){return Object.entries(VIEWS).map(([v,cats])=>`<optgroup label="${v==="dev"?"Devices & builds":v==="bp"?"Build parts":"Kits & tools"}">${D.parts.filter(p=>cats.includes(p.cat)&&p.cat!=="Vendor-Supplied").map(p=>`<option value="${esc(p.id)}"${p.id===sel?" selected":""}>${esc(p.name)}${p.pn?" ("+esc(p.pn)+")":""}</option>`).join("")}</optgroup>`).join("")}
+function allLines(){return UI.lines.concat(kitLines())}
+const TYPE_RANK={"Water Sensor":0,"Network Gateway":1,"IoT Controller":2,"Flow Meter":0,"Shutoff Valve":1};
+function partSize(p){const m=p.name.match(/\((\d*\.?\d+)/)||p.name.match(/(\d*\.?\d+)\s*"/);return m?parseFloat(m[1]):999}
+function reqParts(){const GO=["Deployable Devices","Valves & Flow Meters"];const ps=D.parts.filter(p=>p.req);const gs=[...new Set(GO.concat(ps.map(p=>p.group)))];
+  const rk=p=>p.typ in TYPE_RANK?TYPE_RANK[p.typ]:9;
+  return gs.map(g=>[g,ps.filter(p=>p.group===g).sort((x,y)=>rk(x)-rk(y)||partSize(x)-partSize(y)||x.name.localeCompare(y.name))]).filter(x=>x[1].length)}
+function renderLines(){
+  UI.rq=UI.rq||{};UI.lines=Object.entries(UI.rq).filter(([pid,q])=>q>0&&D.byId[pid]).map(([pid,q])=>({pid,q}));
+  const fk=$("#rfrom").value||"vel",tb=$("#lines tbody");
+  if(!D.parts||!D.parts.length){$("#rsave").disabled=true;return}
+  const free=p=>(p.loc[fk]||0)-(D.committed[p.id+"|"+fk]||0);
+  const groups=reqParts();
+  if(!groups.length){tb.innerHTML=`<tr><td colspan="3" class="empty">No parts are ticked Requestable on IRT Parts &amp; Stock.</td></tr>`;$("#rsave").disabled=true;return}
+  let h=groups.map(([g,ps])=>`<tr class="grp"><th colspan="3">${esc(g)}</th></tr>`+ps.map(p=>{const q=UI.rq[p.id]||0,f=free(p);
+    return `<tr${q?' class="on"':""}><td><div class="nm">${esc(p.name)}</div><div class="pn">${esc(p.pn)}</div></td>
+    <td class="num"><input class="qty lq" type="number" min="0" step="1" data-p="${esc(p.id)}" value="${q||""}" placeholder="0" aria-label="Quantity of ${esc(p.name)}"></td>
+    <td class="num av ${q&&f<q?"neg":""}">${f}</td></tr>`}).join("")).join("");
+  const kl=kitLines();
+  if(kl.length)h+=`<tr class="grp"><th colspan="3">Added automatically</th></tr>`+kl.map(l=>{const p=D.byId[l.pid],f=free(p);return `<tr class="on"><td><div class="nm">${esc(p.name)}</div><div class="pn">${esc(p.pn)} · kits</div></td><td class="num">${l.q}</td><td class="num av ${f<l.q?"neg":""}">${f}</td></tr>`}).join("");
+  tb.innerHTML=h;
+  $("#rsave").disabled=!UI.lines.length;
+}
+function mailText(name,lines,from,due,poc,addr,desc,ref){
+  return `Hi Colton,\n\nNew hardware request${ref?" "+ref:""}: ${name}\nShip from: ${from}\nDeliver by: ${due||"TBD"}\n\nItems:\n${lines.map(l=>{const p=D.byId[l.pid];return `- ${l.q} x ${p.name}${p.pn?" ("+p.pn+")":""}`}).join("\n")}\n\nShip to:\n${poc}\n${addr}\n${desc?"\nNotes: "+desc+"\n":""}\nThanks,\nMatt`;
+}
+
+/* ---------- request doc fill ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const DOCCAT={"Water Sensor":"Leak Sensors","Network Gateway":"Gateways","Flow Meter":"Flow Meters","Shutoff Valve":"Valves","IoT Controller":"Controllers"};
+const mdc=t=>String(t??"").replace(/\|/g,"/").replace(/\n/g," ");
+function blockText(b){try{const c=JSON.parse(b.content||"{}");return (c.deltaFormat||[]).map(o=>typeof o.insert==="string"?o.insert:"").join("")}catch(e){return ""}}
+async function myId(){if(UI.me)return UI.me;try{const p=await call("get_user_context",{},true);UI.me=p&&p.user&&p.user.id?Number(p.user.id):null}catch(e){UI.me=null}return UI.me}
+async function fillDoc(rid,reqName,lines){
+  let obj=null,ref="",rdate="";
+  for(let t=0;t<10&&!obj;t++){await sleep(t?2500:1500);
+    const p=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["doc_mm82jtdp","pulse_id_mm82pz57","date_mm82zfvv"]},true);
+    const it=(p&&p.items||[])[0];if(!it)continue;const c=it.column_values||{};
+    let dv=c.doc_mm82jtdp;if(typeof dv==="string"){try{dv=JSON.parse(dv)}catch(e){}}
+    const f=dv&&dv.files&&dv.files[0];if(f&&f.objectId)obj=String(f.objectId);ref=c.pulse_id_mm82pz57||"";rdate=c.date_mm82zfvv||"";}
+  if(!obj)return " The request doc hadn't been created yet, so its tables are still blank.";
+  let blocks=[];
+  for(let pg=1;pg<=6;pg++){const d=await call("read_docs",{type:"object_ids",ids:[obj],include_blocks:true,blocks_limit:100,blocks_page:pg},true);
+    const doc=(d&&d.data||[])[0];if(!doc)break;blocks=blocks.concat(doc.blocks||[]);if(!(doc.blocks_pagination&&doc.blocks_pagination.has_more_pages))break;}
+  const kids={};blocks.forEach(b=>{if(b.parent_block_id)(kids[b.parent_block_id]=kids[b.parent_block_id]||[]).push(b)});
+  const deep=id=>(kids[id]||[]).flatMap(k=>[blockText(k)].concat(deep(k.id))).join(" ");
+  const tops=blocks.filter(b=>!b.parent_block_id).sort((a,b)=>a.position-b.position);
+  const find=re=>{const i=tops.findIndex(b=>b.type==="table"&&re.test(deep(b.id)));return i>0?{t:tops[i],prev:tops[i-1]}:null};
+  const pt=find(/Part Number/i),et=find(/\bDevice\b/);
+  const parts="| **Quantity** | **Part Number** | **Part Name** | **Notes/Comments** |\n| --- | --- | --- | --- |\n"+lines.map(l=>{const p=D.byId[l.pid];return `| ${l.q} | ${mdc(p.pn)} | ${mdc(p.name)} | ${l.auto?"added automatically":""} |`}).join("\n");
+  const cnt={"Leak Sensors":0,"Gateways":0,"Flow Meters":0,"Valves":0,"Controllers":0,"Other Sensors":0};
+  lines.forEach(l=>{if(l.auto)return;const p=D.byId[l.pid];const k=DOCCAT[p.typ]||(/kit|build part/i.test(p.typ+" "+p.cat)?null:"Other Sensors");if(k)cnt[k]+=l.q});
+  const equip="| **Quantity** | **Device** | **Notes** |\n| --- | --- | --- |\n"+Object.entries(cnt).map(([k,v])=>`| ${v} | ${k} |  |`).join("\n");
+  const ops=[];
+  if(pt)ops.push({operation_type:"add_markdown_content",after_block_id:pt.prev.id,markdown:parts});
+  if(et)ops.push({operation_type:"add_markdown_content",after_block_id:et.prev.id,markdown:equip});
+  const del=[pt,et].filter(Boolean).map(x=>x.t.id);if(del.length)ops.push({operation_type:"delete_blocks",block_ids:del});
+  if(ref)ops.push({operation_type:"set_name",name:`${ref} - ${reqName} - ${rdate||today()} - Insight Risk`});
+  if(!ops.length)return "";
+  const r=await call("update_doc",{object_id:obj,operations:ops});
+  const rs=typeof r==="string"?r:JSON.stringify(r||"");
+  if(/FAILED/.test(rs))return " The request doc was only partly filled; check its tables.";
+  return pt?" Request doc filled.":" Request doc renamed (no parts table found in it).";
+}
+async function fillDocSafe(rid,reqName,lines){try{return await fillDoc(rid,reqName,lines)}catch(e){return " Couldn't fill the request doc ("+errText(e)+")."}}
+async function linkPlan(e,rid,lines){
+  if(!e)return "";
+  const want=new Set(lines.filter(l=>!l.auto).map(l=>l.pid));
+  const subs=e.lines.filter(l=>want.has(l.pid)&&l.sub).map(l=>Number(l.sub));
+  if(!subs.length)return "";
+  const rq=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["pulse_id_mm82pz57"]},true);
+  const ref=(((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]||"";
+  const cur=await call("get_board_items_page",{boardId:B.emsub,itemIds:subs,includeColumns:true,includeGroup:false,columnIds:[ES.vreq,ES.vref]},true);
+  const byId={};((cur&&cur.items)||[]).forEach(it=>byId[it.id]=it.column_values||{});
+  const ups=subs.map(id=>{const c=byId[id]||{};const rel=Array.isArray(c[ES.vreq])?c[ES.vreq].map(x=>Number(x.id)):[];if(!rel.includes(Number(rid)))rel.push(Number(rid));
+    const refs=String(c[ES.vref]||"").split(/[,\s]+/).filter(Boolean);if(ref&&!refs.includes(ref))refs.push(ref);
+    return {itemId:id,boardId:B.emsub,columnValues:JSON.stringify({[ES.vreq]:{item_ids:rel},[ES.vref]:refs.join(", ")})}});
+  for(let i=0;i<ups.length;i+=40)failCheck(await call("update_items",{updates:ups.slice(i,i+40)}));
+  return ` ${ups.length} Equipment Manager line${ups.length>1?"s":""} tagged ${ref||"with the request"}.`;
+}
+async function linkPlanSafe(e,rid,lines){try{return await linkPlan(e,rid,lines)}catch(x){return " Couldn't tag the project's Equipment Manager lines ("+errText(x)+")."}}
+async function saveRequest(){
+  const btn=$("#rsave");btn.disabled=true;btn.textContent="Creating…";
+  const e=UI.proj,fk=$("#rfrom").value,F=LOC.find(L=>L.k===fk),lines=allLines().filter(l=>l.q>0);
+  const name=$("#rname").value.trim()||"Hardware request",due=$("#rdue").value,poc=$("#rpoc").value.trim(),addr=$("#raddr").value.trim(),desc=$("#rdesc").value.trim();
+  try{
+    const cv={[R.st]:{label:"Planning"},[R.rdate]:{date:today()},[R.from]:{labels:[F.n]},[R.poc]:{text:poc},[R.addr]:{text:addr},[R.desc]:{text:desc+(desc?"\n\n":"")+lines.map(l=>`${l.q} x ${D.byId[l.pid].pn||D.byId[l.pid].name}`).join("\n")}};
+    if(due)cv[R.due]={from:due,to:due};
+    const me=await myId();if(me)cv["multiple_person_mm82y7t3"]={personsAndTeams:[{id:me,kind:"person"}]};
+    if(e){cv[R.plan]={item_ids:[Number(e.id)]};if(e.acc&&e.acc.id)cv[R.acc]={item_ids:[Number(e.acc.id)]};cv[R.proj]={labels:[e.name]};}
+    const r=await mcp.callTool(S,"create_item",{boardId:B.req,groupId:"topics",name,columnValues:JSON.stringify(cv),createLabelsIfMissing:true});
+    let p=r.payload;if(typeof p==="string"){try{p=JSON.parse(p)}catch(x){}}
+    const ps=(typeof p==="string"?p:JSON.stringify(p||""))+" "+(r.content||[]).map(c=>c.text||"").join(" ");
+    const mm=ps.match(/"item_id"\s*:\s*"?(\d+)/)||ps.match(/Item (\d+)/i)||ps.match(/"id"\s*:\s*"?(\d+)/);const rid=mm?mm[1]:"";
+    if(!rid)throw {code:"tool_error",message:"Request created but no item id came back. Check the Velociti Requests board."};
+    const subs=lines.map(l=>{const pt=D.byId[l.pid];return {name:pt.name,parentItemId:Number(rid),columnValues:JSON.stringify({[RS.pn]:pt.pn||"",[RS.qty]:String(l.q),[RS.part]:{item_ids:[Number(pt.id)]},[RS.st]:{label:"Requested"}})}});
+    for(let i=0;i<subs.length;i+=20){const rr=await call("create_items",{boardId:B.req,items:subs.slice(i,i+20)});failCheck(rr)}
+    const docNote=(await linkPlanSafe(e,rid,lines))+(await fillDocSafe(rid,name,lines));
+    const txt=mailText(name,lines,F.n,due,poc,addr,desc,"");
+    $("#rdone").innerHTML=`<p class="okt" style="margin:12px 0 6px"><b>Created.</b> <a href="${link(B.req,rid)}" target="_blank" rel="noopener">Open on Velociti Requests</a> · status Planning.${esc(docNote)}</p><pre class="mail" id="mailT"></pre><button class="btn" id="copyMail">Copy email text</button>`;
+    $("#mailT").textContent=txt;
+    $("#copyMail").onclick=()=>navigator.clipboard.writeText(txt).then(()=>$("#copyMail").textContent="Copied",()=>$("#copyMail").textContent="Select the text above to copy");
+    UI.rq={};$("#proj").value="";banner("Request created with "+lines.length+" line"+(lines.length>1?"s":"")+"."+docNote,true);
+    await refresh(true);
+  }catch(err){banner(errText(err))}
+  btn.textContent="Create request on monday.com";renderLines();
+}
+
+/* ---------- open requests ---------- */
+function renderReqs(){
+  const open=D.reqs.filter(isOpen).sort((a,b)=>(startOf(a.due)||"9").localeCompare(startOf(b.due)||"9"));
+  const el=$("#reqList");el.className="";
+  if(!open.length){el.className="empty";el.textContent="No open hardware requests.";return}
+  el.innerHTML=open.map(r=>{const d=startOf(r.due),dd=d?dayDiff(d):null;const late=dd!==null&&dd<0&&r.st!=="In Transit";
+    const pending=r.lines.filter(l=>l.st!=="Shipped");
+    return `<article class="rq" data-r="${esc(r.id)}"><header><h3>${esc(r.name)}</h3><span class="tag ${r.st==="In Transit"?"ok":""}">${esc(r.st||"no status")}</span>
+      <span class="${late?"neg":"mute"}">${d?(late?"due "+esc(d)+" (past)":"due "+esc(d)):"no due date"}</span><span class="mute">from ${esc(r.from||"not set")}</span>
+      <a class="mute" href="${link(B.req,r.id)}" target="_blank" rel="noopener">monday.com</a></header>
+      ${r.lines.length?`<div class="scroll"><table><tbody>${r.lines.map(l=>{const p=D.byId[l.pid];const fk=(LOC.find(L=>L.n===r.from)||LOC[0]).k;const have=p?p.loc[fk]:0;
+        return `<tr><td><div class="nm">${esc(p?p.name:l.name)}</div><div class="pn">${esc(l.pn)}</div></td><td class="num">${l.q}</td><td class="num ${l.st!=="Shipped"&&have<l.q?"neg":"mute"}">${l.st==="Shipped"?"":have+" on hand"}</td><td><span class="tag ${l.st==="Shipped"?"ok":""}">${esc(l.st||"Requested")}</span></td></tr>`}).join("")}</tbody></table></div>`
+        :`<p class="mute" style="margin:8px 0 0">No line items. Made before this app; ${esc(r.addr.split("\n")[0]||"")}</p>`}
+      ${pending.length&&r.from?`<div class="act"><input type="text" placeholder="Tracking number / carrier" aria-label="Tracking" class="trk" value="${esc(r.transit)}"><button class="btn pri" data-ship="${esc(r.id)}">Mark shipped, deduct stock</button></div>`:""}
+      ${!r.from&&pending.length?`<p class="mute" style="font-size:13px">Set "Ship From" on monday.com to enable shipping from here.</p>`:""}</article>`}).join("");
+}
+async function shipReq(id,btn){
+  const r=D.reqs.find(x=>x.id===id);if(!r)return;const L=LOC.find(x=>x.n===r.from);if(!L)return;
+  const trk=btn.parentElement.querySelector(".trk").value.trim(),who=$("#who").value.trim();
+  btn.disabled=true;btn.textContent="Shipping…";
+  try{
+    await loadParts();
+    const pend=r.lines.filter(l=>l.st!=="Shipped"&&l.pid&&D.byId[l.pid]);
+    const tot={};pend.forEach(l=>tot[l.pid]=(tot[l.pid]||0)+l.q);
+    const short=Object.entries(tot).filter(([pid,q])=>D.byId[pid].loc[L.k]<q);
+    if(short.length&&!btn.dataset.force){btn.dataset.force=1;btn.disabled=false;btn.textContent="Ship anyway (stock goes negative)";banner(`${L.n} shows less than requested for: ${short.map(([pid])=>D.byId[pid].name).join(", ")}. Record a count first, or ship anyway.`);return}
+    const upd={},mv=[],extra={[M.req]:{item_ids:[Number(r.id)]}};if(r.acc)extra[M.acc]={item_ids:[Number(r.acc)]};
+    Object.entries(tot).forEach(([pid,q])=>{const p=D.byId[pid];const nb=p.loc[L.k]-q;upd[pid]={[L.c]:String(nb)};mv.push(moveItem("Shipped to Site",p,-q,L,nb,`${r.name}${trk?" · "+trk:""}`,who,extra))});
+    await writeParts(upd);await writeMoves(mv);const emNote=await syncEMSafe(upd);
+    const lu=pend.map(l=>({itemId:Number(l.id),boardId:18437676910,columnValues:JSON.stringify({[RS.st]:{label:"Shipped"}})}));
+    for(let i=0;i<lu.length;i+=40){failCheck(await call("update_items",{updates:lu.slice(i,i+40)}))}
+    const rc={[R.st]:{label:"In Transit"}};if(trk)rc[R.transit]={text:trk};
+    await call("change_item_column_values",{boardId:B.req,itemId:Number(r.id),columnValues:JSON.stringify(rc)});
+    banner(`${r.name}: marked In Transit, ${mv.length} part${mv.length>1?"s":""} deducted from ${L.n}.`+emNote,true);
+    await refresh(true);
+  }catch(e){banner(errText(e));btn.disabled=false;btn.textContent="Mark shipped, deduct stock"}
+}
+
+/* ---------- activity ---------- */
+function renderLog(){
+  const t=$("#logT");
+  if(!D.moves.length){t.innerHTML=`<tbody><tr><td class="empty">No movements logged yet. Counts, receipts, transfers and shipments made here appear on this list and on the Inventory Movements board.</td></tr></tbody>`;return}
+  t.innerHTML=`<thead><tr><th>Date</th><th>Type</th><th>Part</th><th>Location</th><th class="num">Change</th><th class="num">After</th><th class="hide-s">By / note</th></tr></thead><tbody>`+D.moves.map(m=>{const c=m.column_values||{};const q=num(c[M.qty]);
+    return `<tr><td class="num" style="text-align:left">${esc(c[M.date]||"")}</td><td><span class="tag">${esc(c[M.type]||"")}</span></td><td><div class="pn">${esc(c[M.pn]||"")}</div>${esc((D.byPn[(c[M.pn]||"").toUpperCase()]||{}).name||"")}</td><td>${esc(c[M.loc]||"")}</td>
+    <td class="num ${q<0?"neg":""}">${fmtSigned(q)}</td><td class="num">${esc(c[M.bal]??"")}</td><td class="hide-s mute" style="font-size:13px">${esc([c[M.by],c[M.note]].filter(Boolean).join(" · "))}</td></tr>`}).join("")+"</tbody>";
+}
+
+/* ---------- deployments ---------- */
+D.tasks={};UI.stages=new Set(store.get("stages",["group_mm26t9j4"]));UI.win=store.get("win",90);
+const seenAt=store.get("depSeen",0);
+const DONE_LANE=new Set(["Deployed","Shipped","Partial Deployment"]);
+const laneKind=s=>!s||s==="?"||s==="Unknown"?"unk":s==="Estimate"?"est":s==="N/A"||s==="Equipment Removed"?"na":"firm";
+const relDays=dd=>dd===null?"":dd===0?"today":dd>0?`in ${dd} day${dd>1?"s":""}`:`${-dd} day${dd<-1?"s":""} ago`;
+const isMarker=n=>/date|envelope closed|warning|reclamation/i.test(n);
+async function loadTasks(force){
+  const ids=depProjects().map(e=>e.acc&&e.acc.id).filter(id=>id&&(force||!D.tasks[id]));
+  for(let i=0;i<ids.length;i+=6){
+    const its=await allItems(B.acc,{itemIds:ids.slice(i,i+6).map(Number),includeGroup:false,includeSubItems:true,subItemLimit:50,columnIds:[AT.st,AT.date,AT.notes]});
+    its.forEach(it=>{D.tasks[it.id]=(it.subitems||[]).map(t=>{const c=t.column_values||{};return {id:t.id,name:t.name,st:c[AT.st]||"",date:c[AT.date]||null,notes:c[AT.notes]||""}})});
+  }
+}
+function depProjects(){return D.projects.filter(e=>UI.stages.has(e.gid))}
+function laneDates(e){const a=e.acc||{};return LANES.map(([k,label])=>({k,label,r:a.rng&&a.rng[k],st:(a.sts&&a.sts[k])||""})).filter(l=>laneKind(l.st)!=="na"||l.r)}
+function nextDate(e){const ds=laneDates(e).filter(l=>l.r&&!DONE_LANE.has(l.st)).map(l=>l.r.a).sort();return ds.find(d=>dayDiff(d)>=-14)||ds[ds.length-1]||null}
+function actionsFor(e){
+  const a=e.acc||{},out=[],T=today();
+  laneDates(e).forEach(l=>{const k=laneKind(l.st);if(k==="na")return;if(!l.r){if(l.k==="iot"&&k!=="na")out.push({tx:`Set the IoT deployment date`,pr:50});return}
+    const dd=dayDiff(l.r.a),de=dayDiff(l.r.b);
+    if(de<0&&!DONE_LANE.has(l.st))out.push({tx:`<b>${esc(l.label)} window ended ${esc(l.r.b)}</b>, status still ${esc(l.st||"blank")}: update status or reschedule`,date:l.r.b,pr:0});
+    else if(k!=="firm"&&dd<=30&&!DONE_LANE.has(l.st))out.push({tx:`Confirm ${{iot:"sensor",valve:"valve",cam:"camera"}[l.k]} deployment date with site (${k==="est"?"estimate":"unknown"}, starts ${relDays(dd)})`,date:l.r.a,pr:10});});
+  if(!a.dep)out.push({tx:"Assign a deployer",pr:40});
+  const nd=nextDate(e),ndd=nd?dayDiff(nd):null,rq=reqsFor(e);
+  if(ndd!==null&&ndd<=45&&ndd>=-7&&!rq.length&&e.lines.some(l=>l.hw!=="Reserved"))out.push({tx:`No Velociti request yet for a deployment ${relDays(ndd)}`,date:nd,pr:5,req:e.id});
+  rq.forEach(r=>{if(["Planning","IRT Email Sent"].includes(r.st)&&ndd!==null&&ndd<=21)out.push({tx:`Velociti request "${esc(r.name)}" is still ${esc(r.st)}: chase confirmation`,date:nd,pr:8})});
+  const ph=e.lines.filter(l=>(D.byId[l.pid]||{}).cat==="Placeholder");if(ph.length)out.push({tx:`Confirm sizing for ${ph.length} placeholder line${ph.length>1?"s":""} on the equipment plan`,pr:20});
+  const un=e.lines.filter(l=>["?","Not Yet Ordered","Need More Info",""].includes(l.hw)&&(D.byId[l.pid]||{}).cat!=="Placeholder");
+  if(un.length)out.push({tx:`${un.reduce((s,l)=>s+l.q,0)} units on ${un.length} plan line${un.length>1?"s":""} not ordered or assigned yet`,pr:25});
+  return out.sort((x,y)=>x.pr-y.pr);
+}
+function renderDep(){
+  if(UI.dview==="list"){renderDepList();return}
+  const ps=depProjects().slice().sort((x,y)=>(nextDate(x)||"9999").localeCompare(nextDate(y)||"9999"));
+  const W=UI.win,st=-14,span=W-st;
+  const pos=d=>((dayDiff(d)-st)/span*100);
+  const clamp=v=>Math.max(0,Math.min(100,v));
+  const tl=$("#tl");
+  if(!ps.length){tl.innerHTML=`<p class="empty">No projects in the selected stages.</p>`;$("#depList").innerHTML="";return}
+  const ticks=[];for(let d=0;d<=W;d+=W<=45?7:W<=90?14:30){const t=new Date();t.setDate(t.getDate()+d);ticks.push(`<span style="left:${((d-st)/span*100).toFixed(2)}%">${d===0?"Today":t.toLocaleDateString([], {month:"short",day:"numeric"})}</span>`)}
+  tl.innerHTML=`<div class="tlh"><span>${ps.length} project${ps.length>1?"s":""}</span><div class="ticks">${ticks.join("")}</div></div>`+ps.map(e=>{
+    const marks=laneDates(e).filter(l=>l.r).map(l=>{const a=pos(l.r.a),b=pos(l.r.b);if(b<0||a>100)return "";const L=clamp(a),R=clamp(b);const k=laneKind(l.st);
+      return `<span class="mk ${l.k} ${k} ${DONE_LANE.has(l.st)?"done":""}" style="left:${L.toFixed(2)}%;width:max(10px,${(R-L).toFixed(2)}%)" title="${esc(l.label)}: ${esc(l.r.a)}${l.r.b!==l.r.a?" to "+esc(l.r.b):""} · ${esc(l.st||"no status")}"></span>`}).join("");
+    return `<div class="tlr"><span class="nm" data-jump="${esc(e.id)}" title="${esc(e.name)}">${esc(e.name)}</span><div class="ltrk"><span class="tday" style="left:${pos(today()).toFixed(2)}%"></span>${marks}</div></div>`}).join("");
+  $("#depList").innerHTML=ps.map(e=>{
+    const a=e.acc||{},tasks=D.tasks[a.id],nd=nextDate(e);
+    const lanes=LANES.map(([k,label])=>{const r=a.rng&&a.rng[k],s=(a.sts&&a.sts[k])||"";const dd=r?dayDiff(r.a):null;
+      return `<div class="lane ${k}"><small>${esc(label)}${k==="cam"&&a.camProv?" · "+esc(a.camProv):k==="iot"&&a.prov?" · "+esc(a.prov):""}</small><b>${r?esc(r.a)+(r.b!==r.a?" → "+esc(r.b.slice(0,4)===r.a.slice(0,4)?r.b.slice(5):r.b):""):"No date"}</b><span class="tag ${laneKind(s)==="firm"?"ok":laneKind(s)==="unk"?"hot":""}">${esc(s||"no status")}</span> <small>${r?relDays(dd):""}</small></div>`}).join("");
+    const gen=actionsFor(e).map(x=>`<li class="${x.date&&dayDiff(x.date)<0?"over":""}"><span class="tx">${x.tx}</span>${x.req?`<button class="btn" data-mkreq="${esc(x.req)}">Create request</button>`:""}</li>`);
+    const open=(tasks||[]).filter(t=>!["Complete","Not Applicable"].includes(t.st));
+    const acts=open.filter(t=>!isMarker(t.name)).sort((x,y)=>(x.date||"9999").localeCompare(y.date||"9999"));
+    const due=acts.filter(t=>!t.date||dayDiff(t.date)<=30);
+    const tli=t=>{const dd=t.date?dayDiff(t.date):null;return `<li class="${dd!==null&&dd<0?"over":""}"><span class="tx">${esc(t.name)}${t.notes?` <span class="mute">· ${esc(t.notes.slice(0,80))}</span>`:""}</span><span class="dt">${t.date?esc(t.date)+" · "+relDays(dd):"no date"}</span><button class="btn" data-done="${esc(t.id)}" data-acc="${esc(a.id)}">Done</button></li>`};
+    const keyd=(tasks||[]).filter(t=>isMarker(t.name)&&t.date).sort((x,y)=>x.date.localeCompare(y.date));
+    const isNew=a.upd&&seenAt&&a.upd>seenAt;
+    return `<article class="dcard" id="d-${esc(e.id)}"><header><h3>${esc(e.name)}</h3>${isNew?`<span class="newb">changed</span>`:""}<span class="tag">${esc(e.stage)}</span><span class="mute">${esc(a.st||"")}${a.dep?" · "+esc(a.dep):""}</span>
+      ${a.upd?`<span class="mute" style="font-size:13px">Accounts updated ${relDays(Math.round((a.upd-Date.now())/864e5))||"today"}</span>`:""}
+      ${a.id?`<a class="mute" href="${link(B.acc,a.id)}" target="_blank" rel="noopener">Account</a>`:""}<a class="mute" href="${link(B.em,e.id)}" target="_blank" rel="noopener">Equipment plan</a></header>
+      <div class="lanes">${lanes}</div>
+      <ul class="acts">${gen.join("")}${tasks?due.map(tli).join(""):`<li><span class="tx mute">Loading account tasks…</span></li>`}${tasks&&!gen.length&&!due.length?`<li><span class="tx mute">Nothing due in the next 30 days.</span></li>`:""}</ul>
+      ${tasks&&(acts.length>due.length||keyd.length)?`<details><summary>Later tasks and key dates (${acts.length-due.length+keyd.length})</summary><ul class="acts">${acts.filter(t=>!due.includes(t)).map(tli).join("")}${keyd.map(t=>`<li><span class="tx">${esc(t.name)}</span><span class="dt">${esc(t.date)} · ${relDays(dayDiff(t.date))}</span><span class="tag ${["Complete","Not Applicable"].includes(t.st)?"ok":""}">${esc(t.st||"")}</span></li>`).join("")}</ul></details>`:""}
+    </article>`}).join("");
+  const ch=ps.filter(e=>e.acc&&e.acc.upd&&seenAt&&e.acc.upd>seenAt).length;
+  $("#dseen").textContent=seenAt?(ch?`${ch} changed on Accounts since your last visit`:"No Accounts changes since your last visit"):"";
+}
+async function showDep(force){renderDepAll();try{await loadTasks(force);renderDep()}catch(e){banner(errText(e))}}
+async function markDone(btn){
+  btn.disabled=true;btn.textContent="Saving…";
+  try{await call("change_item_column_values",{boardId:AT.board,itemId:Number(btn.dataset.done),columnValues:JSON.stringify({[AT.st]:{label:"Complete"}})});
+    const t=(D.tasks[btn.dataset.acc]||[]).find(x=>x.id===btn.dataset.done);if(t)t.st="Complete";renderDep();}
+  catch(e){banner(errText(e));btn.disabled=false;btn.textContent="Done"}
+}
+
+/* ---------- deployments list ---------- */
+UI.dview=store.get("dview","list");UI.edits={};UI.sel=new Set();
+const LANE_OPTS={iot:["?","Unknown","Estimate","Confirmed","Shipped","Partial Deployment","Deployed","Equipment Removed"],valve:["?","Unknown","Estimate","Confirmed","Shipped","Deployed","N/A"],cam:["?","Unknown","Estimate","Confirmed","Shipped","Deployed","N/A"]};
+const LCOL={iot:[A.iot,A.iotSt],valve:[A.valve,A.valveSt],cam:[A.cam,A.camSt]};
+const LCLR={iot:"var(--iot)",valve:"var(--valve)",cam:"var(--cam)"};
+const addMonths=(d,n)=>{const [y,m,dd]=d.split("-").map(Number);const last=new Date(y,m-1+n+1,0).getDate();const t=new Date(y,m-1+n,Math.min(dd,last));return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`};
+const shift=(d,p)=>p[0]==="m"?addMonths(d,Number(p.slice(1))):addDays(d,Number(p.slice(1)));
+const addDays=(d,n)=>{const [y,m,dd]=d.split("-").map(Number);const t=new Date(y,m-1,dd+n);return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`};
+function laneRows(){
+  const rows=[];
+  depProjects().forEach(e=>{const a=e.acc||{};if(!a.id)return;
+    const gen=actionsFor(e),tasks=D.tasks[a.id]||[];
+    const overdue=tasks.filter(t=>!["Complete","Not Applicable"].includes(t.st)&&!isMarker(t.name)&&t.date&&dayDiff(t.date)<0).length;
+    const pr=[];if(gen.some(g=>g.req))pr.push("No Velociti request");if(gen.some(g=>/still (Planning|IRT Email Sent)/.test(g.tx)))pr.push("Request not confirmed");if(!a.dep)pr.push("No deployer");if(overdue)pr.push(`${overdue} overdue task${overdue>1?"s":""}`);
+    let first=true;
+    LANES.forEach(([k,label])=>{const key=a.id+"|"+k,ed=UI.edits[key]||{};const r=a.rng&&a.rng[k],st0=(a.sts&&a.sts[k])||"";
+      const from=ed.from??(r?r.a:""),to=ed.to??(r?r.b:""),st=ed.st??st0,kind=laneKind(st);
+      if(kind==="na"&&!r)return;if(!from&&!UI.nodate&&k!=="iot")return;if(!from&&!UI.nodate&&k==="iot"&&kind==="na")return;
+      const why=[];const dd=from?dayDiff(from):null,de=to?dayDiff(to):null;
+      if(!from&&kind!=="na")why.push(["No date","hot"]);
+      if(from&&de<0&&!DONE_LANE.has(st)&&kind!=="na")why.push(["Window passed","hot"]);
+      else if(from&&kind==="unk"&&dd<=45)why.push(["Status unknown","hot"]);
+      else if(from&&kind==="est"&&dd<=30)why.push(["Estimate, confirm",""]);
+      if(from&&to&&to<from)why.push(["End before start","hot"]);
+      rows.push({e,a,k,label,key,from,to,st,dd,why,base:r?r.a:"",bst:st0,pw:pr.map(x=>[x,""]),dirty:!!UI.edits[key],attn:why.length>0||pr.length>0});});
+  });
+  return rows;
+}
+function renderDepList(){
+  UI.nodate=$("#nodate").checked;const attn=$("#attn").checked;
+  let rows=laneRows();const so=UI.dsort||"any";
+  if(so!=="any"&&$("#onlySys").checked)rows=rows.filter(r=>r.k===so);
+  const byP={};rows.forEach(r=>{(byP[r.e.id]=byP[r.e.id]||[]).push(r)});
+  const keyOf=ps=>{const d=ps.filter(r=>r.base&&!DONE_LANE.has(r.bst)).map(r=>r.base).sort();return d[0]||"9999"};
+  const sysKey=ps=>{const r=ps.find(x=>x.k===so);return r&&r.base?r.base:"9999"};
+  let groups=Object.values(byP).sort((x,y)=>so==="any"?keyOf(x).localeCompare(keyOf(y)):sysKey(x).localeCompare(sysKey(y))||keyOf(x).localeCompare(keyOf(y)));
+  if(so!=="any")groups.forEach(g=>g.sort((x,y)=>(x.k===so?0:1)-(y.k===so?0:1)));
+  if(attn)groups=groups.filter(g=>g.some(r=>r.attn));
+  const t=$("#dlist");
+  if(!groups.length){t.innerHTML=`<tbody><tr><td class="empty">${attn?"Nothing needs attention in the selected stages.":"No deployments in the selected stages."}</td></tr></tbody>`;bulkState();return}
+  t.innerHTML=`<thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all" style="width:18px;height:18px"></th><th>Project</th><th>System</th><th>Status</th><th>Start</th><th>End</th><th class="num">Starts</th><th>Needs attention</th><th>Push out</th><th></th></tr></thead><tbody>`+
+  groups.map(g=>g.map((r,i)=>`<tr class="${r.dirty?"dirty":""} ${i===0?"pfirst":""}" data-key="${esc(r.key)}">
+    <td><input type="checkbox" class="sel" data-key="${esc(r.key)}" ${UI.sel.has(r.key)?"checked":""} aria-label="Select" style="width:18px;height:18px"></td>
+    <td>${i===0?`<div class="nm"><a href="${link(B.acc,r.a.id)}" target="_blank" rel="noopener">${esc(r.e.name)}</a></div><div class="pn">${esc(r.e.stage)}${r.a.dep?" · "+esc(r.a.dep):""}</div>`:""}</td>
+    <td style="white-space:nowrap"><span class="sys" style="--c:${LCLR[r.k]}"></span>${esc(r.label)}</td>
+    <td><select data-f="st" aria-label="Status">${(LANE_OPTS[r.k].includes(r.st)?LANE_OPTS[r.k]:[r.st].concat(LANE_OPTS[r.k])).map(o=>`<option${o===r.st?" selected":""}>${esc(o)}</option>`).join("")}</select></td>
+    <td><input type="date" data-f="from" value="${esc(r.from)}" aria-label="Start date"></td>
+    <td><input type="date" data-f="to" value="${esc(r.to)}" aria-label="End date"></td>
+    <td class="num ${r.dd!==null&&r.dd<0&&!DONE_LANE.has(r.st)?"neg":""}">${r.from?relDays(r.dd):""}</td>
+    <td><div class="why">${(i===0?r.why.concat(r.pw):r.why).map(([w,c])=>`<span class="tag ${c}">${esc(w)}</span>`).join("")}</div></td>
+    <td><div class="push"><button class="btn" data-push="d14">+2w</button><button class="btn" data-push="m1">+1mo</button><button class="btn" data-push="m3">+3mo</button></div></td>
+    <td>${r.dirty?`<button class="btn pri" data-save="${esc(r.key)}">Save</button> <button class="btn" data-undo="${esc(r.key)}" aria-label="Undo">↺</button>`:""}</td></tr>`).join("")).join("")+"</tbody>";
+  bulkState();
+}
+function bulkState(){const n=UI.sel.size,d=Object.keys(UI.edits).length;$("#selN").textContent=n;$$("[data-bpush]").forEach(b=>b.disabled=!n);$("#dirtyN").textContent=d;$("#saveAll").disabled=!d}
+function curLane(key){const [aid,k]=key.split("|");const a=D.acc[aid]||{};const r=a.rng&&a.rng[k];const ed=UI.edits[key]||{};return {aid,k,a,from:ed.from??(r?r.a:""),to:ed.to??(r?r.b:""),st:ed.st??((a.sts&&a.sts[k])||"")}}
+function setEdit(key,patch){const c=curLane(key);const r=c.a.rng&&c.a.rng[c.k];const base={from:r?r.a:"",to:r?r.b:"",st:(c.a.sts&&c.a.sts[c.k])||""};
+  const n={...(UI.edits[key]||{}),...patch};const merged={from:n.from??base.from,to:n.to??base.to,st:n.st??base.st};
+  if(merged.from===base.from&&merged.to===base.to&&merged.st===base.st)delete UI.edits[key];else UI.edits[key]=merged;}
+function pushKey(key,p){const c=curLane(key);if(!c.from){const t=shift(today(),p);setEdit(key,{from:t,to:t});return}
+  setEdit(key,{from:shift(c.from,p),to:shift(c.to||c.from,p)});}
+async function saveKeys(keys){
+  const byAcc={};
+  for(const key of keys){const c=curLane(key);if(!UI.edits[key])continue;
+    if(c.from&&c.to&&c.to<c.from)throw {code:"local",message:"An end date is before its start date. Fix it before saving."};
+    const [tc,sc]=LCOL[c.k];(byAcc[c.aid]=byAcc[c.aid]||{})[tc]=c.from?{from:c.from,to:c.to||c.from}:null;byAcc[c.aid][sc]={label:c.st||"?"};}
+  const ups=Object.entries(byAcc).map(([id,cv])=>({itemId:Number(id),columnValues:JSON.stringify(cv)}));
+  for(let i=0;i<ups.length;i+=40)failCheck(await call("update_items",{boardId:B.acc,updates:ups.slice(i,i+40)}));
+  keys.forEach(key=>{const c=curLane(key);if(!UI.edits[key])return;c.a.rng=c.a.rng||{};c.a.sts=c.a.sts||{};c.a.rng[c.k]=c.from?{a:c.from,b:c.to||c.from}:null;c.a.sts[c.k]=c.st;if(c.k==="iot")c.a.iot=c.from||null;if(c.k==="valve")c.a.valve=c.from||null;delete UI.edits[key];c.a.upd=Date.now();});
+  return ups.length;
+}
+async function doSave(keys,btn){const lbl=btn.innerHTML;btn.disabled=true;btn.textContent="Saving…";
+  try{const n=await saveKeys(keys);banner(`Updated ${n} account${n>1?"s":""} on the Accounts board.`,true);btn.innerHTML=lbl;computeDemand();renderFigures();renderStock();renderDep()}
+  catch(e){banner(e.code==="local"?e.message:errText(e));btn.innerHTML=lbl;bulkState();if(btn.dataset.save)btn.disabled=false}}
+function renderDepAll(){const L=UI.dview==="list";$("#dlistWrap").hidden=!L;$("#dtimeWrap").hidden=L;$("#dwin").hidden=!L?false:true;if(L)renderDepList();else renderDep()}
+
+/* ---------- wiring ---------- */
+function renderAll(){computeDemand();renderFigures();renderStock();renderCount();renderProjects();renderLines();renderReqs();renderLog();renderDepAll();if($("#p-dep").classList.contains("on"))showDep(true);}
+let loading=false;
+async function refresh(quiet){
+  if(!mcp||loading)return;loading=true;$("#fresh").textContent="Loading…";
+  const res=await Promise.allSettled([loadParts().then(loadPlan).then(loadReqs),loadMoves()]);
+  loading=false;
+  const err=res.find(r=>r.status==="rejected");
+  if(err&&!D.parts.length){banner(errText(err.reason));$("#fresh").textContent="Not loaded";return}
+  if(err&&!quiet)banner(errText(err.reason));
+  const t=new Date();$("#fresh").textContent=`Updated ${t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}`;
+  renderAll();
+}
+function tab(t){$$("#tabs [role=tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));$$(".panel").forEach(p=>p.classList.toggle("on",p.id==="p-"+t));if(location.hash.slice(1)!==t)history.replaceState(null,"","#"+t);store.set("tab",t);if(t==="dep"&&D.projects.length)showDep(false)}
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)tab(b.dataset.t)});
+$("#reload").onclick=()=>{banner("");refresh()};
+function chipGroup(sel,attr,fn){$(sel).addEventListener("click",e=>{const b=e.target.closest(`[data-${attr}]`);if(!b)return;$$(sel+" .chip").forEach(c=>c.setAttribute("aria-pressed",c===b));fn(b.dataset[attr])})}
+chipGroup("#horizon","h",v=>{UI.h=Number(v);store.set("h",UI.h);computeDemand();renderFigures();renderStock()});
+chipGroup("#view","v",v=>{UI.v=v;renderStock()});
+chipGroup("#cview","v",v=>{UI.cv=v;renderCount()});
+$("#q").addEventListener("input",e=>{UI.q=e.target.value;renderStock()});
+$("#cq").addEventListener("input",e=>{UI.cq=e.target.value;renderCount()});
+const toggleRow=tr=>{const id=tr.dataset.id;UI.open=UI.open===id?null:id;renderStock()};
+$("#stockT").addEventListener("click",e=>{const tr=e.target.closest("tr.rowc");if(tr&&!e.target.closest("a"))toggleRow(tr)});
+$("#stockT").addEventListener("keydown",e=>{const tr=e.target.closest("tr.rowc");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();toggleRow(tr)}});
+$("#countT").addEventListener("input",e=>{const i=e.target.closest("input[data-id]");if(!i)return;UI.count[i.dataset.id]=i.value;const p=D.byId[i.dataset.id];const a=afterVal(p.loc[$("#cloc").value],i.value,$("#cmode").value);const cell=i.closest("tr").lastElementChild;cell.textContent=a===null?"":a;cell.classList.toggle("neg",a!==null&&a<0);summarize()});
+$("#cmode").onchange=()=>{$("#xferTo").hidden=$("#cmode").value!=="xfer";locOpts($("#cto"),$("#cloc").value);renderCount()};
+$("#cloc").onchange=()=>{locOpts($("#cto"),$("#cloc").value);renderCount()};
+$("#csave").onclick=saveCount;
+$("#cclear").onclick=()=>{UI.count={};renderCount()};
+$("#proj").onchange=pickProject;
+$("#rfrom").onchange=renderLines;$("#kits").onchange=renderLines;
+$("#lines").addEventListener("input",e=>{const s=e.target.closest(".lq");if(s){UI.rq=UI.rq||{};UI.rq[s.dataset.p]=Math.max(0,Math.round(num(s.value)));renderLines();const n=$(`#lines .lq[data-p="${s.dataset.p}"]`);if(n){n.focus();try{n.setSelectionRange(99,99)}catch(x){}}}});
+
+$("#rsave").onclick=saveRequest;
+$("#dstage").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);on?UI.stages.add(b.dataset.s):UI.stages.delete(b.dataset.s);store.set("stages",[...UI.stages]);showDep(false)});
+chipGroup("#dwin","w",v=>{UI.win=Number(v);store.set("win",UI.win);renderDep()});
+$$("#dstage .chip").forEach(c=>c.setAttribute("aria-pressed",UI.stages.has(c.dataset.s)));$$("#dwin .chip").forEach(c=>c.setAttribute("aria-pressed",Number(c.dataset.w)===UI.win));
+$("#p-dep").addEventListener("click",e=>{const d=e.target.closest("[data-done]");if(d)return markDone(d);
+  const m=e.target.closest("[data-mkreq]");if(m){tab("new");$("#proj").value=m.dataset.mkreq;pickProject();return}
+  const j=e.target.closest("[data-jump]");if(j){const c=document.getElementById("d-"+j.dataset.jump);if(c)c.scrollIntoView({behavior:"smooth",block:"start"})}});
+setInterval(()=>{if(document.visibilityState==="visible"&&mcp&&!loading&&!Object.keys(UI.edits).length)refresh(true)},300000);
+chipGroup("#dview","d",v=>{UI.dview=v;store.set("dview",v);renderDepAll()});
+$$("#dview .chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.d===UI.dview));
+$("#attn").onchange=renderDepList;$("#onlySys").onchange=renderDepList;
+UI.dsort=store.get("dsort","any");$$("#dsort .chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.o===UI.dsort));
+chipGroup("#dsort","o",v=>{UI.dsort=v;store.set("dsort",v);renderDepList()});$("#nodate").onchange=renderDepList;
+const dl=$("#dlist");
+dl.addEventListener("change",e=>{const tr=e.target.closest("tr[data-key]");if(!tr)return;const key=tr.dataset.key;
+  if(e.target.classList.contains("sel")){e.target.checked?UI.sel.add(key):UI.sel.delete(key);bulkState();return}
+  const f=e.target.dataset.f;if(!f)return;const c=curLane(key);
+  if(f==="from"){const v=e.target.value;let to=c.to;if(c.from&&c.to&&v){to=addDays(c.to,Math.round((Date.parse(v)-Date.parse(c.from))/864e5))}else if(!to)to=v;setEdit(key,{from:v,to})}
+  else setEdit(key,{[f]:e.target.value});renderDepList();});
+dl.addEventListener("click",e=>{
+  if(e.target.id==="selAll"){$$("#dlist .sel").forEach(c=>{c.checked=e.target.checked;e.target.checked?UI.sel.add(c.dataset.key):UI.sel.delete(c.dataset.key)});bulkState();return}
+  const p=e.target.closest("[data-push]");if(p){pushKey(p.closest("tr").dataset.key,p.dataset.push);renderDepList();return}
+  const s=e.target.closest("[data-save]");if(s)return doSave([s.dataset.save],s);
+  const u=e.target.closest("[data-undo]");if(u){delete UI.edits[u.dataset.undo];renderDepList()}});
+$("#bulk").addEventListener("click",e=>{const b=e.target.closest("[data-bpush]");if(b){UI.sel.forEach(k=>pushKey(k,b.dataset.bpush));renderDepList()}});
+$("#saveAll").onclick=e=>doSave(Object.keys(UI.edits),e.currentTarget);
+addEventListener("beforeunload",e=>{if(Object.keys(UI.edits).length){e.preventDefault();e.returnValue=""}});
+addEventListener("pagehide",()=>store.set("depSeen",Date.now()));
+setTimeout(()=>store.set("depSeen",Date.now()),60000);
+$("#reqList").addEventListener("click",e=>{const b=e.target.closest("[data-ship]");if(b)shipReq(b.dataset.ship,b)});
+locOpts($("#cloc"));locOpts($("#cto"),"vel");locOpts($("#rfrom"));
+$("#who").value=store.get("who","");
+UI.h=store.get("h",60);$$("#horizon .chip").forEach(c=>c.setAttribute("aria-pressed",Number(c.dataset.h)===UI.h));
+tab(["stock","dep","count","new","reqs","log"].includes(location.hash.slice(1))?location.hash.slice(1):store.get("tab","stock"));
+addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["stock","dep","count","new","reqs","log"].includes(h))tab(h)});
+
+(async()=>{
+  mcp=window.claude&&window.claude.use?await window.claude.use("mcp"):null;
+  if(!mcp){banner("This page reads and writes your monday.com boards. Open it on claude.ai with the monday.com connector connected to see live stock.");$("#fresh").textContent="Offline";
+    $("#stockT tbody").innerHTML=`<tr><td colspan="7" class="empty">No monday.com connection in this view.</td></tr>`;return}
+  refresh();
+})();
+}
+</script>
+<p class="mute" style="text-align:center;font-size:12px;margin:24px 0"><a href="#" onclick="window.IRT_RESET_TOKEN&&window.IRT_RESET_TOKEN();return false">Change monday token</a></p>
+</body>
+</html>
