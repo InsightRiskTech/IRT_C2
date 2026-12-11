@@ -75,6 +75,7 @@ nav .meta{align-self:center;font-size:13px;color:var(--mute)}
   <button role="tab" data-t="count" aria-selected="false">Count &amp; receive</button>
   <button role="tab" data-t="new" aria-selected="false">New request</button>
   <button role="tab" data-t="reqs" aria-selected="false">Open requests</button>
+  <button role="tab" data-t="ord" aria-selected="false">Orders</button>
   <button role="tab" data-t="log" aria-selected="false">Activity</button>
   <span class="sp"></span>
   <span class="meta" id="fresh">Not loaded</span>
@@ -134,8 +135,8 @@ tr.rowc:hover td{background:var(--soft)}
     <input type="search" id="q" placeholder="Search part or P/N" aria-label="Search parts">
   </div>
   <div class="sheet"><div class="scroll"><table id="stockT">
-    <thead><tr><th>Part</th><th class="num">Velociti</th><th class="num hide-s">Team</th><th class="num">Total</th><th class="num">Needed</th><th class="num">Net</th><th class="hide-s" style="width:22%">Stock vs. need</th></tr></thead>
-    <tbody><tr><td colspan="7" class="empty">Loading from monday.com…</td></tr></tbody>
+    <thead><tr><th>Part</th><th class="num">Velociti</th><th class="num hide-s">Team</th><th class="num">Total</th><th class="num" title="Open orders in the Equipment Manager ORDERS group">On order</th><th class="num">Needed</th><th class="num">Net</th><th class="hide-s" style="width:22%">Stock vs. need</th></tr></thead>
+    <tbody><tr><td colspan="8" class="empty">Loading from monday.com…</td></tr></tbody>
   </table></div></div>
   <p class="mute" style="font-size:13px">Needed = quantities on Equipment Manager subitems for projects in Needs Review, Ready to Deploy, Active Planning and In Queue that are not yet shipped, deployed or N/A, dated by the account's IoT (or valve) deployment start. Net = total on hand minus needed. Velociti column subtracts nothing; open-request commitments show in each part's detail. <span id="unmapped"></span></p>
 </section>
@@ -325,6 +326,32 @@ pre.mail{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:1
 </style>
 <section class="panel band" id="p-reqs"><div id="reqList" class="empty">Loading…</div></section>
 
+<section class="panel band" id="p-ord">
+  <div class="two">
+    <div>
+      <h2 style="margin:0 0 8px">Open orders</h2>
+      <p class="mute" style="margin:0 0 12px;font-size:14px">Equipment ordered from vendors, from the Incoming Shipments group on Velociti Requests. Marking an order delivered adds it to stock at the receiving location.</p>
+      <div id="ordList" class="empty">Loading…</div>
+    </div>
+    <div class="box sticky">
+      <h2>New equipment order</h2>
+      <div class="f"><label for="ovendor">Vendor</label><input type="text" id="ovendor" placeholder="myDevices"></div>
+      <div class="f"><label for="ono">Vendor order #</label><input type="text" id="ono" placeholder="RISK-3150-121126"></div>
+      <div class="f"><label for="oname">Name on monday.com</label><input type="text" id="oname" placeholder="December Velociti Sensor Order"></div>
+      <div class="f"><label for="oto">Ship to</label><select id="oto"></select></div>
+      <div class="f"><label for="odue">Expected delivery</label><input type="date" id="odue"></div>
+      <div class="f"><label for="opoc">Receiving contact</label><textarea id="opoc"></textarea></div>
+      <div class="f"><label for="oaddr">Ship-to address</label><textarea id="oaddr"></textarea></div>
+      <div class="f"><label>Items ordered</label>
+        <div id="olines"></div>
+        <button class="btn" id="oadd" type="button" style="margin-top:6px">+ Add item</button></div>
+      <div class="f"><label for="odesc">Notes</label><textarea id="odesc"></textarea></div>
+      <button class="btn pri" id="osave" disabled style="width:100%">Create order on monday.com</button>
+      <div id="odone"></div>
+    </div>
+  </div>
+</section>
+
 <section class="panel band" id="p-log">
   <div class="sheet"><div class="scroll"><table id="logT"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table></div></div>
 </section>
@@ -499,7 +526,7 @@ const B={parts:18443351675,mov:18443352137,req:18435111203,em:18407540019,emsub:
 const P={pn:"text_mm9wpbd3",cat:"color_mm9wyejv",typ:"dropdown_mm9wmf94",life:"color_mm9wcnn6",cost:"numeric_mm9wpj49",rop:"numeric_mm9w99n5",last:"date_mm9w5j6g",em:"long_text_mm9w54k0",bom:"long_text_mm9w5w0x",notes:"long_text_mm9w5c38",req:"boolean_mm9xdd50"};
 const LOC=[["vel","Velociti (KC)","numeric_mm9wqhgj"],["matt","Matt (NH)","numeric_mm9wmqw5"],["ct","CT HQ","numeric_mm9wcdj5"],["nyc","NYC Office","numeric_mm9w3389"],["jon","Jon (NC)","numeric_mm9whv61"],["bret","Bret (TX)","numeric_mm9w1tm9"],["zach","Zach (NJ)","numeric_mm9w8t1c"],["lisa","Lisa (IL)","numeric_mm9watp9"],["nel","Nelson (IN)","numeric_mm9wxbhv"],["wes","Wesbuilt (NYC)","numeric_mm9w7r3v"]].map(([k,n,c])=>({k,n,c}));
 const M={type:"color_mm9wwkrg",part:"board_relation_mm9wygfz",pn:"text_mm9wsryh",qty:"numeric_mm9w1kgq",loc:"dropdown_mm9whcfq",bal:"numeric_mm9wf82q",req:"board_relation_mm9wykfn",acc:"board_relation_mm9wh8kw",date:"date_mm9wgvw2",by:"text_mm9wfcsr",note:"long_text_mm9wf7yy"};
-const R={st:"color_mm82hq9n",rdate:"date_mm82zfvv",due:"timerange_mm9pz544",proj:"dropdown_mm82dhjm",poc:"long_text_mm82wawz",addr:"long_text_mm828anc",desc:"long_text_mm82yge1",transit:"long_text_mm91smtr",acc:"board_relation_mm9w3ha",plan:"board_relation_mm9wvszy",from:"dropdown_mm9wkf67"};
+const R={st:"color_mm82hq9n",rdate:"date_mm82zfvv",due:"timerange_mm9pz544",proj:"dropdown_mm82dhjm",poc:"long_text_mm82wawz",addr:"long_text_mm828anc",desc:"long_text_mm82yge1",transit:"long_text_mm91smtr",acc:"board_relation_mm9w3ha",plan:"board_relation_mm9wvszy",from:"dropdown_mm9wkf67",recv:"dropdown_mm9ydshw"};
 const RS={note:"text_mm9yc5hr",pn:"text_mm9wtg3w",qty:"numeric_mm9wvam4",part:"board_relation_mm9wms6d",st:"color_mm9whszf"};
 const ES={note:"text_mm9yp9rb",type:"dropdown_mm2668ke",need:"numeric_mm269dqa",st:"color_mm26gss4",vreq:"board_relation_mm9xdkd0",vref:"text_mm9x8ks4"};
 const A={addr:"location_mm21gnzm",attn:"long_text_mm21hjhd",st:"color_mktbs7ea",iot:"timerange_mm7hxvvh",valve:"timerange_mm7h4vnq",cam:"timerange_mm7hxrea",iotSt:"color_mktcpdnj",valveSt:"color_mm7h5nwp",camSt:"color_mm7h2kcz",dep:"dropdown_mm7h4y9j",em:"board_relation_mm7h8az7",upd:"pulse_updated_mm6bxbhn",prov:"dropdown_mkt516p",camProv:"dropdown_mkt5exq8"};
@@ -507,6 +534,7 @@ const AT={board:9645250782,st:"color_mm732ass",date:"date_mm73epgd",notes:"long_
 const LANES=[["iot","Sensors (IoT)","iot","iotSt"],["valve","Valves","valve","valveSt"],["cam","Cameras","cam","camSt"]];
 const ACTIVE={group_mm7etqrc:"Needs review",group_mm5af64q:"Ready to deploy",group_mm26t9j4:"Active planning",group_mm26g6ez:"In queue"};
 const DONE_HW=new Set(["Shipped","Deployed","N/A"]);
+const ORD_GROUP="group_mm26770s",ORD_DONE=new Set(["Received","N/A","Deployed","Shipped"]),INC_GROUP="group_mm8g1grw";
 const VIEWS={dev:["Deployable Device","Velociti Build","Placeholder","Vendor-Supplied"],bp:["Raw Device","Component","Label / Print"],kit:["Deployment Kit","Kit Consumable","Tool"]};
 const SENSOR_TYPES=new Set(["Water Sensor","Heat Sensor","Intrusion Sensor"]);
 
@@ -559,6 +587,13 @@ async function loadPlan(){
     rng:{iot:rangeOf(c[A.iot]),valve:rangeOf(c[A.valve]),cam:rangeOf(c[A.cam])},sts:{iot:c[A.iotSt]||"",valve:c[A.valveSt]||"",cam:c[A.camSt]||""},
     upd:c[A.upd]?Date.parse(String(c[A.upd]).replace(" UTC","Z").replace(" ","T")):0,prov:c[A.prov]||"",camProv:c[A.camProv]||""}});
   const em={};emItems.forEach(e=>{const rel=(e.column_values||{})["board_relation_mm26bcwv"];const accId=Array.isArray(rel)&&rel[0]?rel[0].id:null;em[e.id]={id:e.id,name:e.name,gid:e.group&&e.group.id,stage:ACTIVE[e.group&&e.group.id],acc:accId?D.acc[accId]||{id:accId,name:rel[0].name}:null,lines:[]}});
+  D.onOrder={};D.ordLines=[];
+  const ordIds=emItems.filter(e=>e.group&&e.group.id===ORD_GROUP).map(e=>Number(e.id));
+  if(ordIds.length){const oi=await allItems(B.em,{itemIds:ordIds,includeGroup:false,includeSubItems:true,subItemLimit:100,columnIds:["dropdown_mm9qwbdn","numeric_mm26sz50",ES.st,ES.vreq]});
+    oi.forEach(it=>(it.subitems||[]).forEach(x=>{const c=x.column_values||{};const pn=String(c["dropdown_mm9qwbdn"]||"").toUpperCase();
+      const pid=(D.byPn[pn]||{}).id||D.emMap[norm(x.name)];const q=num(c["numeric_mm26sz50"]);const st=c[ES.st]||"";const open=!ORD_DONE.has(st);
+      const reqIds=Array.isArray(c[ES.vreq])?c[ES.vreq].map(y=>String(y.id)):[];
+      D.ordLines.push({sub:x.id,item:it.id,order:it.name,pid,q,st,open,reqIds});if(pid&&open&&q>0)D.onOrder[pid]=(D.onOrder[pid]||0)+q;}));}
   D.unmapped={};
   subs.forEach(s=>{const e=em[s.parent_item_id];if(!e||!e.stage)return;const c=s.column_values||{};const q=num(c[ES.need]);if(q<=0||DONE_HW.has(c[ES.st]))return;
     const pid=D.emMap[norm(s.name)];const typ=c[ES.type]||"";
@@ -569,8 +604,8 @@ async function loadPlan(){
 }
 const projDate=e=>e.acc&&(e.acc.iot||e.acc.valve)||null;
 async function loadReqs(){
-  const its=await allItems(B.req,{includeSubItems:true,subItemLimit:50,columnIds:[R.st,R.rdate,R.due,R.proj,R.addr,R.poc,R.desc,R.transit,R.acc,R.plan,"pulse_id_mm82pz57",R.from,RS.pn,RS.qty,RS.part,RS.st,RS.note]});
-  D.reqs=its.map(it=>{const c=it.column_values||{};return {id:it.id,name:it.name,group:it.group&&it.group.title,st:c[R.st]||"",due:c[R.due]||"",proj:c[R.proj]||"",addr:c[R.addr]||"",from:c[R.from]||"",transit:c[R.transit]||"",acc:Array.isArray(c[R.acc])&&c[R.acc][0]?c[R.acc][0].id:null,plan:Array.isArray(c[R.plan])&&c[R.plan][0]?c[R.plan][0].id:null,ref:c["pulse_id_mm82pz57"]||"",
+  const its=await allItems(B.req,{includeSubItems:true,subItemLimit:50,columnIds:[R.st,R.rdate,R.due,R.proj,R.addr,R.poc,R.desc,R.transit,R.acc,R.plan,"pulse_id_mm82pz57",R.from,R.recv,RS.pn,RS.qty,RS.part,RS.st,RS.note]});
+  D.reqs=its.map(it=>{const c=it.column_values||{};return {id:it.id,name:it.name,group:it.group&&it.group.title,st:c[R.st]||"",due:c[R.due]||"",proj:c[R.proj]||"",addr:c[R.addr]||"",from:c[R.from]||"",transit:c[R.transit]||"",acc:Array.isArray(c[R.acc])&&c[R.acc][0]?c[R.acc][0].id:null,plan:Array.isArray(c[R.plan])&&c[R.plan][0]?c[R.plan][0].id:null,recv:c[R.recv]||"",desc:c[R.desc]||"",ref:c["pulse_id_mm82pz57"]||"",
     lines:(it.subitems||[]).map(s=>{const k=s.column_values||{};const rel=k[RS.part];return {id:s.id,name:s.name,pn:k[RS.pn]||"",q:num(k[RS.qty]),st:k[RS.st]||"",note:k[RS.note]||"",pid:Array.isArray(rel)&&rel[0]?rel[0].id:(D.byPn[(k[RS.pn]||"").toUpperCase()]||{}).id}})}});
   D.committed={};
   D.reqs.filter(r=>isOpen(r)).forEach(r=>{const lk=(LOC.find(L=>L.n===r.from)||LOC[0]).k;r.lines.forEach(l=>{if(l.pid&&l.st!=="Shipped"){const k=l.pid+"|"+lk;D.committed[k]=(D.committed[k]||0)+l.q}})});
@@ -606,17 +641,17 @@ function renderFigures(){
 function renderStock(){
   const tb=$("#stockT tbody"),q=UI.q.toLowerCase();
   const rows=D.parts.filter(p=>VIEWS[UI.v].includes(p.cat)&&(!q||(p.name+" "+p.pn).toLowerCase().includes(q)));
-  if(!rows.length){tb.innerHTML=`<tr><td colspan="7" class="empty">No parts match.</td></tr>`;return}
+  if(!rows.length){tb.innerHTML=`<tr><td colspan="8" class="empty">No parts match.</td></tr>`;return}
   const max=Math.max(1,...rows.map(p=>Math.max(p.total,(D.demand[p.id]||{q:0}).q)));
   let html="",g=null;
   rows.forEach(p=>{const d=(D.demand[p.id]||{q:0,by:[]}),net=p.total-d.q,team=p.total-p.loc.vel;
-    if(p.group!==g){g=p.group;html+=`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`}
+    if(p.group!==g){g=p.group;html+=`<tr class="grp"><td colspan="8">${esc(g)}</td></tr>`}
     const flag=p.cat==="Placeholder"?`<span class="tag">placeholder</span>`:p.cat==="Vendor-Supplied"?`<span class="tag">vendor</span>`:p.life==="End of Life"?`<span class="tag">EOL</span>`:(p.rop&&p.total<p.rop?`<span class="tag hot">below reorder</span>`:"");
     html+=`<tr class="rowc" data-id="${esc(p.id)}" tabindex="0" aria-expanded="${UI.open===p.id}"><td><div class="nm">${esc(p.name)} ${flag}</div><div class="pn">${esc(p.pn||"no P/N yet")}</div></td>
-      <td class="num">${p.loc.vel||""}</td><td class="num hide-s">${team||""}</td><td class="num"><b>${p.total}</b></td><td class="num">${d.q||""}</td>
+      <td class="num">${p.loc.vel||""}</td><td class="num hide-s">${team||""}</td><td class="num"><b>${p.total}</b></td><td class="num">${(D.onOrder||{})[p.id]||""}</td><td class="num">${d.q||""}</td>
       <td class="num ${net<0?"neg":""}">${d.q?(net>0?"+":"")+net:""}</td>
       <td class="hide-s"><div class="meter" title="${p.total} on hand, ${d.q} needed"><i style="width:${(p.total/max*100).toFixed(1)}%"></i>${d.q?`<s style="left:calc(${(Math.min(d.q,max)/max*100).toFixed(1)}% - 1px)"></s>`:""}</div></td></tr>`;
-    if(UI.open===p.id)html+=`<tr class="detail"><td colspan="7">${detail(p,d)}</td></tr>`;});
+    if(UI.open===p.id)html+=`<tr class="detail"><td colspan="8">${detail(p,d)}</td></tr>`;});
   tb.innerHTML=html;
 }
 function detail(p,d){
@@ -625,7 +660,7 @@ function detail(p,d){
   const by=d.by.slice().sort((a,b)=>(a.date||"9").localeCompare(b.date||"9")).map(x=>`<span>${esc(x.p.name)} <span class="mute">· ${esc(x.date||"no date")} · ${esc(x.hw||"?")}</span></span><span class="num">${x.q}</span>`).join("")||`<span class="mute">No demand in this window</span><span></span>`;
   const bv=buildable(p,"vel");
   const bom=p.bom.length?`<div><h3>Build at Velociti</h3><div class="dl">${p.bom.map(b=>{const c=D.byPn[b.pn];const have=c?c.loc.vel:0;return `<span>${esc(c?c.name:b.pn)} <span class="mute">× ${b.q}</span></span><span class="num ${have<b.q?"neg":""}">${have}</span>`}).join("")}</div><p style="margin:8px 0 0"><b>${bv??0}</b> more can be built from parts on hand at Velociti.</p></div>`:"";
-  return `<div class="dgrid"><div><h3>On hand by location</h3><div class="dl">${locs}</div>${p.last?`<p class="mute" style="font-size:13px;margin:6px 0 0">Last count ${esc(p.last)}</p>`:""}</div>
+  return `<div class="dgrid"><div><h3>On hand by location</h3><div class="dl">${locs}</div>${(D.ordLines||[]).filter(o=>o.pid===p.id&&o.open).map(o=>`<p class="mute" style="font-size:13px;margin:6px 0 0">On order: <b>${o.q}</b> · ${esc(o.order)}</p>`).join("")}${p.last?`<p class="mute" style="font-size:13px;margin:6px 0 0">Last count ${esc(p.last)}</p>`:""}</div>
     <div><h3>Needed by project</h3><div class="dl">${by}</div></div>
     <div><h3>Committed on open requests</h3><div class="dl">${com||`<span class="mute">None</span><span></span>`}</div>${p.notes?`<p class="mute" style="font-size:13px;margin:8px 0 0">${esc(p.notes)}</p>`:""}<p style="margin:8px 0 0"><a href="${link(B.parts,p.id)}" target="_blank" rel="noopener">Open in monday.com</a></p></div>${bom}</div>`;
 }
@@ -754,7 +789,7 @@ const DOCCAT={"Water Sensor":"Leak Sensors","Network Gateway":"Gateways","Flow M
 const mdc=t=>String(t??"").replace(/\|/g,"/").replace(/\n/g," ");
 function blockText(b){try{const c=JSON.parse(b.content||"{}");return (c.deltaFormat||[]).map(o=>typeof o.insert==="string"?o.insert:"").join("")}catch(e){return ""}}
 async function myId(){if(UI.me)return UI.me;try{const p=await call("get_user_context",{},true);UI.me=p&&p.user&&p.user.id?Number(p.user.id):null}catch(e){UI.me=null}return UI.me}
-async function fillDoc(rid,reqName,lines){
+async function fillDoc(rid,reqName,lines,opt){opt=opt||{};
   let obj=null,ref="",rdate="";
   for(let t=0;t<10&&!obj;t++){await sleep(t?2500:1500);
     const p=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["doc_mm82jtdp","pulse_id_mm82pz57","date_mm82zfvv"]},true);
@@ -769,7 +804,7 @@ async function fillDoc(rid,reqName,lines){
   const deep=id=>(kids[id]||[]).flatMap(k=>[blockText(k)].concat(deep(k.id))).join(" ");
   const tops=blocks.filter(b=>!b.parent_block_id).sort((a,b)=>a.position-b.position);
   const find=re=>{const i=tops.findIndex(b=>b.type==="table"&&re.test(deep(b.id)));return i>0?{t:tops[i],prev:tops[i-1]}:null};
-  const pt=find(/Part Number/i),et=find(/\bDevice\b/);
+  const pt=find(/Part Number/i),et=opt.order?null:find(/\bDevice\b/);
   const parts="| **Quantity** | **Part Number** | **Part Name** | **Notes/Comments** |\n| --- | --- | --- | --- |\n"+lines.map(l=>{const p=D.byId[l.pid];return `| ${l.q} | ${mdc(p.pn)} | ${mdc(p.name)} | ${l.auto?"added automatically":mdc(l.note||"")} |`}).join("\n");
   const cnt={"Leak Sensors":0,"Gateways":0,"Flow Meters":0,"Valves":0,"Controllers":0,"Other Sensors":0};
   lines.forEach(l=>{if(l.auto)return;const p=D.byId[l.pid];const k=DOCCAT[p.typ]||(/kit|build part/i.test(p.typ+" "+p.cat)?null:"Other Sensors");if(k)cnt[k]+=l.q});
@@ -777,7 +812,8 @@ async function fillDoc(rid,reqName,lines){
   const ops=[];
   if(pt)ops.push({operation_type:"add_markdown_content",after_block_id:pt.prev.id,markdown:parts});
   if(et)ops.push({operation_type:"add_markdown_content",after_block_id:et.prev.id,markdown:equip});
-  const del=[pt,et].filter(Boolean).map(x=>x.t.id);if(del.length)ops.push({operation_type:"delete_blocks",block_ids:del});
+  const del=[pt,et].filter(Boolean).map(x=>x.t.id);
+  if(opt.order){const oi=tops.findIndex(b=>/Onsite/i.test(blockText(b)));if(oi>=0){if(oi>0&&tops[oi-1].type==="divider")del.push(tops[oi-1].id);tops.slice(oi).forEach(b=>del.push(b.id))}}if(del.length)ops.push({operation_type:"delete_blocks",block_ids:del});
   if(ref)ops.push({operation_type:"set_name",name:`${ref} - ${reqName} - ${rdate||today()} - Insight Risk`});
   if(!ops.length)return "";
   const r=await call("update_doc",{object_id:obj,operations:ops});
@@ -785,7 +821,7 @@ async function fillDoc(rid,reqName,lines){
   if(/FAILED/.test(rs))return " The request doc was only partly filled; check its tables.";
   return pt?" Request doc filled.":" Request doc renamed (no parts table found in it).";
 }
-async function fillDocSafe(rid,reqName,lines){try{return await fillDoc(rid,reqName,lines)}catch(e){return " Couldn't fill the request doc ("+errText(e)+")."}}
+async function fillDocSafe(rid,reqName,lines,opt){try{return await fillDoc(rid,reqName,lines,opt)}catch(e){return " Couldn't fill the request doc ("+errText(e)+")."}}
 /* Project lines in the Equipment Manager: tag with the request, and on shipping add QTY Assigned + HW Status Shipped */
 const ES_QA="numeric_mm26sz50",ES_PN="dropdown_mm9qwbdn";
 const projPart=p=>p&&VIEWS.dev.includes(p.cat)&&p.cat!=="Placeholder"&&p.cat!=="Vendor-Supplied";
@@ -887,6 +923,114 @@ async function shipReq(id,btn){
     await refresh(true);
   }catch(e){banner(errText(e));btn.disabled=false;btn.textContent="Mark shipped, deduct stock"}
 }
+
+/* ---------- orders (incoming equipment) ---------- */
+const VEL_RECV={poc:"Colton Tisthammer",addr:"Colton Tisthammer\nVelociti LLC\nSte 500\n4780 NW 41st St\nRiverside MO 64150-7812"};
+UI.ol=[{pid:"",q:0}];
+const ordOpen=r=>r.group==="Incoming Shipments"&&!["Complete","Canceled"].includes(r.st);
+const ordNo=r=>{const m=String(r.desc||"").match(/order\s*#?:?\s*([A-Z0-9][A-Z0-9-]{3,})/i);return m?m[1]:""};
+const recvLoc=r=>LOC.find(L=>L.n===r.recv)||(/velociti/i.test(r.addr+" "+r.poc)?LOC.find(L=>L.k==="vel"):null);
+/* raw device -> the build it becomes (for Equipment Manager stock), by the builds' BOMs */
+function invPart(p){if(!p||p.cat!=="Raw Device")return p;return D.parts.find(b=>b.cat==="Velociti Build"&&b.bom.some(x=>x.pn===String(p.pn).toUpperCase()))||p}
+function renderOrdForm(){
+  const el=$("#olines");if(!el)return;
+  el.innerHTML=UI.ol.map((l,i)=>`<div style="display:flex;gap:6px;margin-bottom:6px"><select class="opart" data-i="${i}" style="flex:1 1 auto;min-width:0"><option value="">Choose a part…</option>${partOptions(l.pid)}</select><input class="oqty qty" data-i="${i}" type="number" min="0" step="1" value="${l.q||""}" placeholder="Qty" style="width:80px"><button class="btn oX" data-i="${i}" type="button" aria-label="Remove line">×</button></div>`).join("");
+  $("#osave").disabled=!UI.ol.some(l=>l.pid&&l.q>0);
+}
+function orderLines(){return UI.ol.filter(l=>l.pid&&l.q>0&&D.byId[l.pid]).map(l=>({pid:l.pid,q:l.q}))}
+function orderMail(r){
+  const L=recvLoc(r);const no=ordNo(r);
+  const items=r.lines.map(l=>{const p=D.byId[l.pid];return `- ${l.q} x ${p?p.name:l.name}${l.pn?" ("+l.pn+")":""}`}).join("\n")||"- see order";
+  const st=r.st==="In Transit"?`It has shipped${r.transit?": tracking "+r.transit:""}.`:r.st==="Complete"?"It has been delivered.":"It hasn't shipped yet; I'll send tracking when I have it.";
+  return `Hi ${L&&L.k==="vel"?"Colton":"there"},\n\nHeads up on an incoming equipment shipment${r.ref?" ("+r.ref+")":""}: ${r.name}\n${no?"Vendor order #: "+no+"\n":""}Shipping to: ${L?L.n:"(not set)"}\nExpected: ${startOf(r.due)||"TBD"}\n\nItems:\n${items}\n\n${st}\nPlease count it in when it arrives and let me know if anything is short or damaged.\n\nThanks,\nMatt`;
+}
+function renderOrders(){
+  const el=$("#ordList");if(!el)return;
+  const list=D.reqs.filter(ordOpen).sort((a,b)=>(startOf(a.due)||"9").localeCompare(startOf(b.due)||"9"));
+  el.className="";
+  if(!list.length){el.className="empty";el.textContent="No open orders.";return}
+  el.innerHTML=list.map(r=>{const L=recvLoc(r);const d=startOf(r.due);
+    const steps=["Planning","IRT Email Sent","Velociti Confirmed","In Transit"];
+    return `<article class="rq" data-o="${esc(r.id)}"><header><h3>${esc(r.name)}</h3><span class="tag ${r.st==="In Transit"?"ok":""}">${esc(r.st||"no status")}</span>
+      ${r.ref?`<span class="mute">${esc(r.ref)}</span>`:""}${ordNo(r)?`<span class="mute">order ${esc(ordNo(r))}</span>`:""}
+      <span class="mute">to ${esc(L?L.n:"location not set")}</span><span class="mute">${d?"expected "+esc(d):"no date"}</span>
+      <a class="mute" href="${link(B.req,r.id)}" target="_blank" rel="noopener">monday.com</a></header>
+      ${r.lines.length?`<div class="scroll"><table><tbody>${r.lines.map(l=>{const p=D.byId[l.pid];return `<tr><td><div class="nm">${esc(p?p.name:l.name)}</div><div class="pn">${esc(l.pn)}</div>${l.note?`<div class="mute" style="font-size:13px">Note: ${esc(l.note)}</div>`:""}</td><td class="num">${l.q}</td><td><span class="tag ${l.st==="Received"?"ok":""}">${esc(l.st||"")}</span></td></tr>`}).join("")}</tbody></table></div>`:`<p class="mute" style="margin:8px 0 0">No line items on this order.</p>`}
+      ${r.transit?`<p class="mute" style="margin:8px 0 0;font-size:14px">Tracking: ${esc(r.transit)}</p>`:""}
+      <div class="act">
+        <button class="btn" data-omail="${esc(r.id)}">Copy email</button>
+        ${r.st==="Planning"||!r.st?`<button class="btn" data-ost="${esc(r.id)}" data-v="IRT Email Sent">Mark emailed</button>`:""}
+      </div>
+      <div class="act"><input type="text" class="otrk" placeholder="Tracking number / carrier" aria-label="Tracking" value="${esc(r.transit)}"><button class="btn" data-otransit="${esc(r.id)}">Mark in transit</button></div>
+      <div class="act"><button class="btn pri" data-odeliver="${esc(r.id)}" ${L?"":"disabled title='Set Receive At first'"}>Mark delivered, add to ${esc(L?L.n:"stock")}</button></div>
+      <pre class="mail" data-omailbox="${esc(r.id)}" hidden></pre></article>`}).join("");
+}
+async function setOrderStatus(id,cv,btn,msg){btn.disabled=true;
+  try{await call("change_item_column_values",{boardId:B.req,itemId:Number(id),columnValues:JSON.stringify(cv),createLabelsIfMissing:true});banner(msg,true);await refresh(true)}
+  catch(e){banner(errText(e));btn.disabled=false}}
+async function deliverOrder(id,btn){
+  const r=D.reqs.find(x=>x.id===id);if(!r)return;const L=recvLoc(r);if(!L)return;const who=$("#who").value.trim();
+  btn.disabled=true;btn.textContent="Receiving…";
+  try{
+    await loadParts();
+    const pend=r.lines.filter(l=>l.st!=="Received"&&l.pid&&D.byId[l.pid]&&l.q>0);
+    const tot={};pend.forEach(l=>tot[l.pid]=(tot[l.pid]||0)+l.q);
+    const upd={},mv=[];
+    Object.entries(tot).forEach(([pid,q])=>{const p=D.byId[pid];const nb=(p.loc[L.k]||0)+q;upd[pid]={[L.c]:String(nb)};mv.push(moveItem("Received",p,q,L,nb,`${r.name}${ordNo(r)?" · order "+ordNo(r):""}${r.transit?" · "+r.transit:""}`,who,{[M.req]:{item_ids:[Number(r.id)]}}))});
+    if(mv.length){await writeParts(upd);await writeMoves(mv)}
+    const emNote=mv.length?await syncEMSafe(upd):"";
+    for(const l of pend)await call("change_item_column_values",{boardId:18437676910,itemId:Number(l.id),columnValues:JSON.stringify({[RS.st]:{label:"Received"}}),createLabelsIfMissing:true});
+    const em=(D.ordLines||[]).filter(o=>o.open&&o.reqIds.includes(String(r.id)));
+    for(const o of em)await call("change_item_column_values",{boardId:B.emsub,itemId:Number(o.sub),columnValues:JSON.stringify({[ES.st]:{label:"Received"},date0:{date:today()}}),createLabelsIfMissing:true});
+    await call("change_item_column_values",{boardId:B.req,itemId:Number(r.id),columnValues:JSON.stringify({[R.st]:{label:"Complete"}})});
+    banner(`${r.name}: delivered. ${mv.length} part${mv.length===1?"":"s"} added to ${L.n}.${emNote}${em.length?` ${em.length} Equipment Manager order line${em.length>1?"s":""} marked Received.`:""}`,true);
+    await refresh(true);
+  }catch(e){banner(errText(e));btn.disabled=false;btn.textContent=`Mark delivered, add to ${L.n}`}
+}
+async function saveOrder(){
+  const btn=$("#osave");btn.disabled=true;btn.textContent="Creating…";
+  const lines=orderLines(),L=LOC.find(x=>x.k===$("#oto").value),vendor=$("#ovendor").value.trim(),no=$("#ono").value.trim();
+  const name=$("#oname").value.trim()||`${vendor||"Equipment"} order${no?" "+no:""}`,due=$("#odue").value,poc=$("#opoc").value.trim(),addr=$("#oaddr").value.trim(),notes=$("#odesc").value.trim();
+  try{
+    const me=await myId();
+    const desc=`${vendor||"Vendor"} order #: ${no||"(none)"}\n`+lines.map(l=>{const p=D.byId[l.pid];return `${l.q} x ${p.pn||p.name} - ${p.name}`}).join("\n")+(notes?"\n\n"+notes:"");
+    const cv={[R.st]:{label:"Planning"},[R.rdate]:{date:today()},[R.recv]:{labels:[L.n]},[R.poc]:{text:poc},[R.addr]:{text:addr},[R.desc]:{text:desc}};
+    if(due)cv[R.due]={from:due,to:due};if(me)cv["multiple_person_mm82y7t3"]={personsAndTeams:[{id:me,kind:"person"}]};
+    const r=await mcp.callTool(S,"create_item",{boardId:B.req,groupId:INC_GROUP,name,columnValues:JSON.stringify(cv),createLabelsIfMissing:true});
+    let pl=r.payload;if(typeof pl==="string"){try{pl=JSON.parse(pl)}catch(x){}}
+    const ps=(typeof pl==="string"?pl:JSON.stringify(pl||""))+" "+(r.content||[]).map(c=>c.text||"").join(" ");
+    const mm=ps.match(/"item_id"\s*:\s*"?(\d+)/)||ps.match(/Item (\d+)/i)||ps.match(/"id"\s*:\s*"?(\d+)/);const rid=mm?mm[1]:"";
+    if(!rid)throw {code:"tool_error",message:"Order created but no item id came back. Check Incoming Shipments on Velociti Requests."};
+    const subs=lines.map(l=>{const p=D.byId[l.pid];return {name:p.name,parentItemId:Number(rid),createLabelsIfMissing:true,columnValues:JSON.stringify({[RS.pn]:p.pn||"",[RS.qty]:String(l.q),[RS.part]:{item_ids:[Number(p.id)]},[RS.st]:{label:"Ordered"},[RS.note]:`${vendor} ${no}`.trim()})}});
+    for(let i=0;i<subs.length;i+=20)failCheck(await call("create_items",{boardId:B.req,items:subs.slice(i,i+20)}));
+    const rq=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["pulse_id_mm82pz57"]},true);
+    const ref=(((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]||"";
+    /* Equipment Manager ORDERS group: one item per order, lines counted as the stocked part (raw devices as their build) */
+    let emNote="";
+    try{const inv=lines.map(l=>({l,p:D.byId[l.pid],ip:invPart(D.byId[l.pid])})).filter(x=>x.ip&&(VIEWS.dev.includes(x.ip.cat)||x.ip.cat==="Deployment Kit")&&x.ip.cat!=="Placeholder"&&x.ip.cat!=="Vendor-Supplied");
+      if(inv.length){
+        const er=await call("create_item",{boardId:B.em,groupId:ORD_GROUP,name:`${vendor||"Order"} ${no||name}`.trim().slice(0,250),columnValues:"{}"});
+        const es=typeof er==="string"?er:JSON.stringify(er||"");const em2=es.match(/"item_id"\s*:\s*"?(\d+)/)||es.match(/Item (\d+)/i)||es.match(/"id"\s*:\s*"?(\d+)/);
+        if(em2){const eid=Number(em2[1]);
+          const es2=inv.map(({l,p,ip})=>{const c={[ES.need]:"0","numeric_mm26sz50":String(l.q),[ES.st]:{label:"Ordered"},[ES.vreq]:{item_ids:[Number(rid)]},[ES.vref]:ref,[ES.note]:`${vendor} ${no}${ip!==p?` (raw ${p.pn}, counted as builds)`:""}, to ${L.n}`.trim()};
+            if(ip.pn)c["dropdown_mm9qwbdn"]={labels:[ip.pn]};if(EM_TYPES.has(ip.typ))c[ES.type]={labels:[ip.typ]};
+            return {name:(ip.emRaw[0]||ip.name).slice(0,250),parentItemId:eid,createLabelsIfMissing:true,columnValues:JSON.stringify(c)}});
+          for(let i=0;i<es2.length;i+=20)failCheck(await call("create_items",{boardId:B.em,items:es2.slice(i,i+20)}));
+          emNote=` Equipment Manager ORDERS: ${es2.length} line${es2.length>1?"s":""} added.`;}
+      }}catch(x){emNote=" Couldn't add the Equipment Manager ORDERS lines ("+errText(x)+").";}
+    const docNote=await fillDocSafe(rid,name,lines.map(l=>({...l,note:`${vendor} ${no}`.trim()})),{order:true});
+    const rr={id:rid,name,ref,desc,due:due?`${due} - ${due}`:"",recv:L.n,addr,poc,st:"Planning",transit:"",lines:lines.map(l=>({pid:l.pid,q:l.q,pn:D.byId[l.pid].pn,name:D.byId[l.pid].name}))};
+    $("#odone").innerHTML=`<p class="okt" style="margin:12px 0 6px"><b>Created ${esc(ref)}.</b> <a href="${link(B.req,rid)}" target="_blank" rel="noopener">Open on Velociti Requests</a>.${esc(emNote+docNote)}</p><pre class="mail" id="omailT"></pre><button class="btn" id="ocopy">Copy email text</button>`;
+    $("#omailT").textContent=orderMail(rr);$("#ocopy").onclick=()=>copyText($("#omailT").textContent,$("#ocopy"));
+    UI.ol=[{pid:"",q:0}];["#ovendor","#ono","#oname","#odue","#odesc"].forEach(k=>$(k).value="");
+    banner(`Order ${ref||name} created.`+emNote+docNote,true);
+    await refresh(true);
+  }catch(e){banner(errText(e))}
+  btn.textContent="Create order on monday.com";renderOrdForm();
+}
+function copyText(t,b){const done=()=>{const o=b.textContent;b.textContent="Copied";setTimeout(()=>b.textContent=o,1500)};
+  try{navigator.clipboard.writeText(t).then(done,()=>{fallbackCopy(t);done()})}catch(e){fallbackCopy(t);done()}}
+function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(e){}a.remove()}
 
 /* ---------- activity ---------- */
 function renderLog(){
@@ -1048,7 +1192,7 @@ async function doSave(keys,btn){const lbl=btn.innerHTML;btn.disabled=true;btn.te
 function renderDepAll(){const L=UI.dview==="list";$("#dlistWrap").hidden=!L;$("#dtimeWrap").hidden=L;$("#dwin").hidden=!L?false:true;if(L)renderDepList();else renderDep()}
 
 /* ---------- wiring ---------- */
-function renderAll(){const errs=[];[computeDemand,renderFigures,renderStock,renderCount,renderProjects,renderLines,renderReqs,renderLog,renderDepAll,()=>{if($("#p-dep").classList.contains("on"))showDep(true)}].forEach(f=>{try{f()}catch(e){errs.push((f.name||"deployments")+": "+(e&&e.message||e));console.error(e)}});
+function renderAll(){const errs=[];[computeDemand,renderFigures,renderStock,renderCount,renderProjects,renderLines,renderReqs,renderOrders,renderOrdForm,renderLog,renderDepAll,()=>{if($("#p-dep").classList.contains("on"))showDep(true)}].forEach(f=>{try{f()}catch(e){errs.push((f.name||"deployments")+": "+(e&&e.message||e));console.error(e)}});
   if(errs.length)banner("Display problem (send this to Matt): "+errs.join(" | "));}
 let loading=false;
 async function refresh(quiet){
@@ -1120,11 +1264,23 @@ addEventListener("beforeunload",e=>{if(Object.keys(UI.edits).length){e.preventDe
 addEventListener("pagehide",()=>store.set("depSeen",Date.now()));
 setTimeout(()=>store.set("depSeen",Date.now()),60000);
 $("#reqList").addEventListener("click",e=>{const b=e.target.closest("[data-ship]");if(b)shipReq(b.dataset.ship,b)});
+locOpts($("#oto"));$("#oto").value="vel";$("#opoc").value=VEL_RECV.poc;$("#oaddr").value=VEL_RECV.addr;
+$("#oto").addEventListener("change",e=>{const v=e.target.value==="vel";$("#opoc").value=v?VEL_RECV.poc:"";$("#oaddr").value=v?VEL_RECV.addr:""});
+$("#oadd").onclick=()=>{UI.ol.push({pid:"",q:0});renderOrdForm()};
+$("#olines").addEventListener("change",e=>{const s=e.target.closest(".opart");if(s){UI.ol[s.dataset.i].pid=s.value;renderOrdForm()}});
+$("#olines").addEventListener("input",e=>{const s=e.target.closest(".oqty");if(s){UI.ol[s.dataset.i].q=Math.max(0,Math.round(num(s.value)));$("#osave").disabled=!UI.ol.some(l=>l.pid&&l.q>0)}});
+$("#olines").addEventListener("click",e=>{const b=e.target.closest(".oX");if(b){UI.ol.splice(Number(b.dataset.i),1);if(!UI.ol.length)UI.ol.push({pid:"",q:0});renderOrdForm()}});
+$("#osave").onclick=saveOrder;
+$("#ordList").addEventListener("click",e=>{const t=e.target;const art=t.closest("[data-o]");if(!art)return;const id=art.dataset.o;const r=D.reqs.find(x=>x.id===id);if(!r)return;
+  if(t.closest("[data-omail]")){const box=art.querySelector("[data-omailbox]");box.hidden=false;box.textContent=orderMail(r);copyText(box.textContent,t);return}
+  if(t.closest("[data-ost]"))return setOrderStatus(id,{[R.st]:{label:t.dataset.v}},t,`${r.name}: marked ${t.dataset.v}.`);
+  if(t.closest("[data-otransit]")){const trk=art.querySelector(".otrk").value.trim();const cv={[R.st]:{label:"In Transit"}};if(trk)cv[R.transit]={text:trk};return setOrderStatus(id,cv,t,`${r.name}: in transit${trk?" ("+trk+")":""}.`)}
+  if(t.closest("[data-odeliver]"))return deliverOrder(id,t);});
 locOpts($("#cloc"));locOpts($("#cto"),"vel");locOpts($("#rfrom"));
 $("#who").value=store.get("who","");
 UI.h=store.get("h",60);$$("#horizon .chip").forEach(c=>c.setAttribute("aria-pressed",Number(c.dataset.h)===UI.h));
-tab(["stock","dep","count","new","reqs","log"].includes(location.hash.slice(1))?location.hash.slice(1):store.get("tab","stock"));
-addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["stock","dep","count","new","reqs","log"].includes(h))tab(h)});
+tab(["stock","dep","count","new","reqs","ord","log"].includes(location.hash.slice(1))?location.hash.slice(1):store.get("tab","stock"));
+addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["stock","dep","count","new","reqs","ord","log"].includes(h))tab(h)});
 
 (async()=>{
   mcp=window.claude&&window.claude.use?await window.claude.use("mcp"):null;
