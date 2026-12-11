@@ -460,6 +460,7 @@ pre.mail{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:1
       const d=await gql(`mutation($b:ID!,$n:String!,$v:JSON,$g:String){ create_item(board_id:$b,item_name:$n,column_values:$v,group_id:$g,create_labels_if_missing:true){ id } }`,{b:String(a.boardId),n:a.name,v:a.columnValues||null,g:a.groupId||null});
       return {item_id:String(d.create_item.id)};
     },
+    async move_item_to_group(a){await gql(`mutation($i:ID!,$g:String!){ move_item_to_group(item_id:$i,group_id:$g){ id } }`,{i:String(a.itemId),g:a.groupId});return {item_id:String(a.itemId)}},
     async change_item_column_values(a){await gql(SET,{b:String(a.boardId),i:String(a.itemId),v:a.columnValues});return {item_id:String(a.itemId)}},
     async get_user_context(){const d=await gql(`query{ me{ id name } }`);return {user:{id:String(d.me.id),name:d.me.name}}},
     async read_docs(a){
@@ -534,7 +535,7 @@ const AT={board:9645250782,st:"color_mm732ass",date:"date_mm73epgd",notes:"long_
 const LANES=[["iot","Sensors (IoT)","iot","iotSt"],["valve","Valves","valve","valveSt"],["cam","Cameras","cam","camSt"]];
 const ACTIVE={group_mm7etqrc:"Needs review",group_mm5af64q:"Ready to deploy",group_mm26t9j4:"Active planning",group_mm26g6ez:"In queue"};
 const DONE_HW=new Set(["Shipped","Deployed","N/A"]);
-const ORD_GROUP="group_mm26770s",ORD_DONE=new Set(["Received","N/A","Deployed","Shipped"]),INC_GROUP="group_mm8g1grw";
+const ORD_GROUP="group_mm26770s",DONE_GROUP="group_mm264wk",ORD_DONE=new Set(["Received","N/A","Deployed","Shipped"]),INC_GROUP="group_mm8g1grw";
 const VIEWS={dev:["Deployable Device","Velociti Build","Placeholder","Vendor-Supplied"],bp:["Raw Device","Component","Label / Print"],kit:["Deployment Kit","Kit Consumable","Tool"]};
 const SENSOR_TYPES=new Set(["Water Sensor","Heat Sensor","Intrusion Sensor"]);
 
@@ -733,6 +734,19 @@ async function syncEM(upd){
   for(let i=0;i<ups.length;i+=40)failCheck(await call("update_items",{boardId:B.emsub,updates:ups.slice(i,i+40)}));
   for(let i=0;i<mk.length;i+=20)failCheck(await call("create_items",{boardId:B.em,items:mk.slice(i,i+20)}));
   return {upd:ups.length,made:mk.length,skip};
+}
+async function emAdd(L,adds){
+  const par=EMINV[L.k];if(!par||!adds.length)return {upd:0,made:0};
+  const its=await allItems(B.em,{itemIds:[par],includeGroup:false,includeSubItems:true,subItemLimit:100,columnIds:[EMC.pn,EMC.qty]});
+  const list=((its[0]||{}).subitems||[]).map(x=>{const c=x.column_values||{};return {id:x.id,name:x.name,pn:c[EMC.pn]||"",qty:num(c[EMC.qty])}});
+  const ups=[],mk=[];
+  adds.forEach(({p,q})=>{const hit=list.find(x=>p.pn&&x.pn===p.pn)||list.find(x=>p.em.includes(norm(x.name)));
+    if(hit){hit.qty+=q;ups.push({itemId:Number(hit.id),columnValues:JSON.stringify({[EMC.qty]:String(hit.qty)})});return}
+    const cv={[EMC.qty]:String(q)};if(p.pn)cv[EMC.pn]={labels:[p.pn]};if(EM_TYPES.has(p.typ))cv[EMC.type]={labels:[p.typ]};
+    mk.push({name:(p.emRaw[0]||p.name).slice(0,250),parentItemId:Number(par),columnValues:JSON.stringify(cv),createLabelsIfMissing:true});});
+  for(let i=0;i<ups.length;i+=40)failCheck(await call("update_items",{boardId:B.emsub,updates:ups.slice(i,i+40)}));
+  for(let i=0;i<mk.length;i+=20)failCheck(await call("create_items",{boardId:B.em,items:mk.slice(i,i+20)}));
+  return {upd:ups.length,made:mk.length};
 }
 async function syncEMSafe(upd){try{const r=await syncEM(upd);return r.upd||r.made?` Equipment Manager inventory: ${r.upd} line${r.upd===1?"":"s"} updated${r.made?`, ${r.made} added`:""}.`:""}catch(e){return " Equipment Manager inventory was NOT updated ("+(e.code||"error")+"): update it by hand or save again."}}
 function failCheck(r){const f=r&&r.summary&&r.summary.failed;if(f)throw {code:"tool_error",message:`${f} row(s) failed: `+((r.results||[]).find(x=>!x.item_id)||{}).message};}
@@ -979,12 +993,18 @@ async function deliverOrder(id,btn){
     const upd={},mv=[];
     Object.entries(tot).forEach(([pid,q])=>{const p=D.byId[pid];const nb=(p.loc[L.k]||0)+q;upd[pid]={[L.c]:String(nb)};mv.push(moveItem("Received",p,q,L,nb,`${r.name}${ordNo(r)?" · order "+ordNo(r):""}${r.transit?" · "+r.transit:""}`,who,{[M.req]:{item_ids:[Number(r.id)]}}))});
     if(mv.length){await writeParts(upd);await writeMoves(mv)}
-    const emNote=mv.length?await syncEMSafe(upd):"";
+    let emNote=mv.length?await syncEMSafe(upd):"";
+    const adds={};Object.entries(tot).forEach(([pid,q])=>{const p=D.byId[pid],ip=invPart(p);if(ip!==p)adds[ip.id]=(adds[ip.id]||0)+q});
+    if(Object.keys(adds).length){try{const a=await emAdd(L,Object.entries(adds).map(([id,q])=>({p:D.byId[id],q})));emNote+=` ${a.upd+a.made} build line${a.upd+a.made===1?"":"s"} added to ${L.n} in the Equipment Manager.`}catch(x){emNote+=" Couldn't add the builds to the Equipment Manager inventory ("+errText(x)+")."}}
     for(const l of pend)await call("change_item_column_values",{boardId:18437676910,itemId:Number(l.id),columnValues:JSON.stringify({[RS.st]:{label:"Received"}}),createLabelsIfMissing:true});
     const em=(D.ordLines||[]).filter(o=>o.open&&o.reqIds.includes(String(r.id)));
     for(const o of em)await call("change_item_column_values",{boardId:B.emsub,itemId:Number(o.sub),columnValues:JSON.stringify({[ES.st]:{label:"Received"},date0:{date:today()}}),createLabelsIfMissing:true});
+    let mvNote="";const items=[...new Set(em.map(o=>o.item))];
+    for(const it of items){const rest=(D.ordLines||[]).filter(o=>o.item===it&&o.open&&!em.includes(o));if(rest.length)continue;
+      if(window.IRT_STANDALONE){try{await call("move_item_to_group",{itemId:Number(it),groupId:DONE_GROUP});mvNote+=` Order moved to COMPLETE.`}catch(x){mvNote+=` Couldn't move the order to COMPLETE (${errText(x)}).`}}
+      else mvNote+=` Move "${(em.find(o=>o.item===it)||{}).order}" to COMPLETE in the Equipment Manager by hand (this version can't move items yet).`;}
     await call("change_item_column_values",{boardId:B.req,itemId:Number(r.id),columnValues:JSON.stringify({[R.st]:{label:"Complete"}})});
-    banner(`${r.name}: delivered. ${mv.length} part${mv.length===1?"":"s"} added to ${L.n}.${emNote}${em.length?` ${em.length} Equipment Manager order line${em.length>1?"s":""} marked Received.`:""}`,true);
+    banner(`${r.name}: delivered. ${mv.length} part${mv.length===1?"":"s"} added to ${L.n}.${emNote}${em.length?` ${em.length} Equipment Manager order line${em.length>1?"s":""} marked Received.`:""}${mvNote}`,true);
     await refresh(true);
   }catch(e){banner(errText(e));btn.disabled=false;btn.textContent=`Mark delivered, add to ${L.n}`}
 }
