@@ -535,7 +535,8 @@ async function call(tool,input,fresh){
 async function allItems(boardId,args){
   let out=[],cursor=null,guard=0;
   const keep={...args};delete keep.filters;
-  do{const p=await call("get_board_items_page",cursor?{boardId,cursor,limit:250,includeColumns:true,...keep}:{boardId,limit:250,includeColumns:true,...args},true);
+  const lim=args.includeSubItems?100:500;
+  do{const p=await call("get_board_items_page",cursor?{boardId,cursor,limit:lim,includeColumns:true,...keep}:{boardId,limit:lim,includeColumns:true,...args},true);
     out=out.concat(p.items||[]); cursor=p.pagination&&p.pagination.has_more?p.pagination.nextCursor:null;}while(cursor&&++guard<20);
   return out;
 }
@@ -1029,15 +1030,23 @@ function renderDepAll(){const L=UI.dview==="list";$("#dlistWrap").hidden=!L;$("#
 function renderAll(){computeDemand();renderFigures();renderStock();renderCount();renderProjects();renderLines();renderReqs();renderLog();renderDepAll();if($("#p-dep").classList.contains("on"))showDep(true);}
 let loading=false;
 async function refresh(quiet){
-  if(!mcp||loading)return;loading=true;$("#fresh").textContent="Loading…";
-  const res=await Promise.allSettled([loadParts().then(loadPlan).then(loadReqs),loadMoves()]);
+  if(!mcp||loading)return;loading=true;$("#fresh").textContent=D.parts.length?"Refreshing…":"Loading…";
+  const res=await Promise.allSettled([loadParts().then(()=>Promise.all([loadPlan(),loadReqs()])),loadMoves()]);
   loading=false;
   const err=res.find(r=>r.status==="rejected");
   if(err&&!D.parts.length){banner(errText(err.reason));$("#fresh").textContent="Not loaded";return}
   if(err&&!quiet)banner(errText(err.reason));
   const t=new Date();$("#fresh").textContent=`Updated ${t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}`;
   renderAll();
+  if(!err)saveCache();
 }
+const CK="irt.cache.v1";
+function saveCache(){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),parts:D.parts,acc:D.acc,projects:D.projects.map(e=>({...e,acc:e.acc&&D.acc[e.acc.id]?{ref:e.acc.id}:e.acc})),unmapped:D.unmapped,reqs:D.reqs,committed:D.committed,moves:D.moves}))}catch(e){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||"null");if(!c||Date.now()-c.t>7*864e5)return false;
+  Object.assign(D,{parts:c.parts,acc:c.acc,unmapped:c.unmapped,reqs:c.reqs,committed:c.committed,moves:c.moves||[]});
+  D.projects=c.projects.map(e=>({...e,acc:e.acc&&e.acc.ref?D.acc[e.acc.ref]:e.acc}));
+  D.byId={};D.byPn={};D.emMap={};D.parts.forEach(p=>{D.byId[p.id]=p;if(p.pn)D.byPn[p.pn.toUpperCase()]=p;(p.em||[]).forEach(n=>D.emMap[n]=p.id)});
+  renderAll();$("#fresh").textContent=`Saved copy from ${new Date(c.t).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})} · refreshing…`;return true}catch(e){return false}}
 function tab(t){$$("#tabs [role=tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));$$(".panel").forEach(p=>p.classList.toggle("on",p.id==="p-"+t));if(location.hash.slice(1)!==t)history.replaceState(null,"","#"+t);store.set("tab",t);if(t==="dep"&&D.projects.length)showDep(false)}
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)tab(b.dataset.t)});
 $("#reload").onclick=()=>{banner("");refresh()};
@@ -1099,6 +1108,7 @@ addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["stock","d
   mcp=window.claude&&window.claude.use?await window.claude.use("mcp"):null;
   if(!mcp){banner("This page reads and writes your monday.com boards. Open it on claude.ai with the monday.com connector connected to see live stock.");$("#fresh").textContent="Offline";
     $("#stockT tbody").innerHTML=`<tr><td colspan="7" class="empty">No monday.com connection in this view.</td></tr>`;return}
+  loadCache();
   refresh();
 })();
 }
