@@ -1027,7 +1027,8 @@ async function doSave(keys,btn){const lbl=btn.innerHTML;btn.disabled=true;btn.te
 function renderDepAll(){const L=UI.dview==="list";$("#dlistWrap").hidden=!L;$("#dtimeWrap").hidden=L;$("#dwin").hidden=!L?false:true;if(L)renderDepList();else renderDep()}
 
 /* ---------- wiring ---------- */
-function renderAll(){computeDemand();renderFigures();renderStock();renderCount();renderProjects();renderLines();renderReqs();renderLog();renderDepAll();if($("#p-dep").classList.contains("on"))showDep(true);}
+function renderAll(){const errs=[];[computeDemand,renderFigures,renderStock,renderCount,renderProjects,renderLines,renderReqs,renderLog,renderDepAll,()=>{if($("#p-dep").classList.contains("on"))showDep(true)}].forEach(f=>{try{f()}catch(e){errs.push((f.name||"deployments")+": "+(e&&e.message||e));console.error(e)}});
+  if(errs.length)banner("Display problem (send this to Matt): "+errs.join(" | "));}
 let loading=false;
 async function refresh(quiet){
   if(!mcp||loading)return;loading=true;$("#fresh").textContent=D.parts.length?"Refreshing…":"Loading…";
