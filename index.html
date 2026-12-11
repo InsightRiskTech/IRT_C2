@@ -1001,8 +1001,9 @@ async function deliverOrder(id,btn){
     for(const o of em)await call("change_item_column_values",{boardId:B.emsub,itemId:Number(o.sub),columnValues:JSON.stringify({[ES.st]:{label:"Received"},date0:{date:today()}}),createLabelsIfMissing:true});
     let mvNote="";const items=[...new Set(em.map(o=>o.item))];
     for(const it of items){const rest=(D.ordLines||[]).filter(o=>o.item===it&&o.open&&!em.includes(o));if(rest.length)continue;
-      if(window.IRT_STANDALONE){try{await call("move_item_to_group",{itemId:Number(it),groupId:DONE_GROUP});mvNote+=` Order moved to COMPLETE.`}catch(x){mvNote+=` Couldn't move the order to COMPLETE (${errText(x)}).`}}
-      else mvNote+=` Move "${(em.find(o=>o.item===it)||{}).order}" to COMPLETE in the Equipment Manager by hand (this version can't move items yet).`;}
+      try{if(window.IRT_STANDALONE)await call("move_item_to_group",{itemId:Number(it),groupId:DONE_GROUP});
+        else await call("all_api_write",{query:`mutation{ move_item_to_group(item_id:${Number(it)},group_id:"${DONE_GROUP}"){ id } }`});
+        mvNote+=` Order moved to COMPLETE.`}catch(x){mvNote+=` Couldn't move "${(em.find(o=>o.item===it)||{}).order}" to COMPLETE (${errText(x)}); drag it there in the Equipment Manager.`}}
     await call("change_item_column_values",{boardId:B.req,itemId:Number(r.id),columnValues:JSON.stringify({[R.st]:{label:"Complete"}})});
     banner(`${r.name}: delivered. ${mv.length} part${mv.length===1?"":"s"} added to ${L.n}.${emNote}${em.length?` ${em.length} Equipment Manager order line${em.length>1?"s":""} marked Received.`:""}${mvNote}`,true);
     await refresh(true);
