@@ -569,8 +569,8 @@ async function loadPlan(){
 }
 const projDate=e=>e.acc&&(e.acc.iot||e.acc.valve)||null;
 async function loadReqs(){
-  const its=await allItems(B.req,{includeSubItems:true,subItemLimit:50,columnIds:[R.st,R.rdate,R.due,R.proj,R.addr,R.poc,R.desc,R.transit,R.acc,R.from,RS.pn,RS.qty,RS.part,RS.st]});
-  D.reqs=its.map(it=>{const c=it.column_values||{};return {id:it.id,name:it.name,group:it.group&&it.group.title,st:c[R.st]||"",due:c[R.due]||"",proj:c[R.proj]||"",addr:c[R.addr]||"",from:c[R.from]||"",transit:c[R.transit]||"",acc:Array.isArray(c[R.acc])&&c[R.acc][0]?c[R.acc][0].id:null,
+  const its=await allItems(B.req,{includeSubItems:true,subItemLimit:50,columnIds:[R.st,R.rdate,R.due,R.proj,R.addr,R.poc,R.desc,R.transit,R.acc,R.plan,"pulse_id_mm82pz57",R.from,RS.pn,RS.qty,RS.part,RS.st]});
+  D.reqs=its.map(it=>{const c=it.column_values||{};return {id:it.id,name:it.name,group:it.group&&it.group.title,st:c[R.st]||"",due:c[R.due]||"",proj:c[R.proj]||"",addr:c[R.addr]||"",from:c[R.from]||"",transit:c[R.transit]||"",acc:Array.isArray(c[R.acc])&&c[R.acc][0]?c[R.acc][0].id:null,plan:Array.isArray(c[R.plan])&&c[R.plan][0]?c[R.plan][0].id:null,ref:c["pulse_id_mm82pz57"]||"",
     lines:(it.subitems||[]).map(s=>{const k=s.column_values||{};const rel=k[RS.part];return {id:s.id,name:s.name,pn:k[RS.pn]||"",q:num(k[RS.qty]),st:k[RS.st]||"",pid:Array.isArray(rel)&&rel[0]?rel[0].id:(D.byPn[(k[RS.pn]||"").toUpperCase()]||{}).id}})}});
   D.committed={};
   D.reqs.filter(r=>isOpen(r)).forEach(r=>{const lk=(LOC.find(L=>L.n===r.from)||LOC[0]).k;r.lines.forEach(l=>{if(l.pid&&l.st!=="Shipped"){const k=l.pid+"|"+lk;D.committed[k]=(D.committed[k]||0)+l.q}})});
@@ -786,22 +786,41 @@ async function fillDoc(rid,reqName,lines){
   return pt?" Request doc filled.":" Request doc renamed (no parts table found in it).";
 }
 async function fillDocSafe(rid,reqName,lines){try{return await fillDoc(rid,reqName,lines)}catch(e){return " Couldn't fill the request doc ("+errText(e)+")."}}
-async function linkPlan(e,rid,lines){
-  if(!e)return "";
-  const want=new Set(lines.filter(l=>!l.auto).map(l=>l.pid));
-  const subs=e.lines.filter(l=>want.has(l.pid)&&l.sub).map(l=>Number(l.sub));
-  if(!subs.length)return "";
-  const rq=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["pulse_id_mm82pz57"]},true);
-  const ref=(((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]||"";
-  const cur=await call("get_board_items_page",{boardId:B.emsub,itemIds:subs,includeColumns:true,includeGroup:false,columnIds:[ES.vreq,ES.vref]},true);
-  const byId={};((cur&&cur.items)||[]).forEach(it=>byId[it.id]=it.column_values||{});
-  const ups=subs.map(id=>{const c=byId[id]||{};const rel=Array.isArray(c[ES.vreq])?c[ES.vreq].map(x=>Number(x.id)):[];if(!rel.includes(Number(rid)))rel.push(Number(rid));
-    const refs=String(c[ES.vref]||"").split(/[,\s]+/).filter(Boolean);if(ref&&!refs.includes(ref))refs.push(ref);
-    return {itemId:id,boardId:B.emsub,columnValues:JSON.stringify({[ES.vreq]:{item_ids:rel},[ES.vref]:refs.join(", ")})}});
+/* Project lines in the Equipment Manager: tag with the request, and on shipping add QTY Assigned + HW Status Shipped */
+const ES_QA="numeric_mm26sz50",ES_PN="dropdown_mm9qwbdn";
+const projPart=p=>p&&VIEWS.dev.includes(p.cat)&&p.cat!=="Placeholder"&&p.cat!=="Vendor-Supplied";
+async function syncProject(planId,rid,ref,lines,ship){
+  if(!planId)return {miss:true};
+  lines=lines.filter(l=>l.q>0&&projPart(D.byId[l.pid]));if(!lines.length)return {n:0,made:0};
+  if(!ref){const rq=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["pulse_id_mm82pz57"]},true);
+    ref=(((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]||"";}
+  const its=await allItems(B.em,{itemIds:[Number(planId)],includeGroup:false,includeSubItems:true,subItemLimit:100,columnIds:[ES_PN,ES.need,ES_QA,ES.st,ES.vreq,ES.vref]});
+  const subs=((its[0]||{}).subitems||[]).map(x=>{const c=x.column_values||{};return {id:x.id,name:x.name,pn:c[ES_PN]||"",need:num(c[ES.need]),qa:num(c[ES_QA]),hasNeed:c[ES.need]!==null&&c[ES.need]!==undefined&&c[ES.need]!=="",st:c[ES.st]||"",
+    rel:Array.isArray(c[ES.vreq])?c[ES.vreq].map(y=>Number(y.id)):[],refs:String(c[ES.vref]||"").split(/[,\s]+/).filter(Boolean)}});
+  const tot={};lines.forEach(l=>tot[l.pid]=(tot[l.pid]||0)+l.q);
+  const ups=[],mk=[];const used=new Set();
+  Object.entries(tot).forEach(([pid,q])=>{const p=D.byId[pid];
+    const cands=subs.filter(x=>!used.has(x.id)&&((p.pn&&x.pn===p.pn)||p.em.includes(norm(x.name))));
+    const hit=cands.find(x=>!DONE_HW.has(x.st))||cands[0];
+    if(hit){used.add(hit.id);const rel=hit.rel.includes(Number(rid))?hit.rel:[...hit.rel,Number(rid)];const refs=ref&&!hit.refs.includes(ref)?[...hit.refs,ref]:hit.refs;
+      const cv={[ES.vreq]:{item_ids:rel},[ES.vref]:refs.join(", ")};
+      if(ship){const qa=hit.qa+q;cv[ES_QA]=String(qa);cv[ES.st]={label:"Shipped"};if(!hit.hasNeed||hit.need<qa)cv[ES.need]=String(qa);}
+      else if(!hit.hasNeed||hit.need===0)cv[ES.need]=String(q);
+      ups.push({itemId:Number(hit.id),boardId:B.emsub,columnValues:JSON.stringify(cv)});return}
+    const cv={[ES.need]:String(q),[ES.vreq]:{item_ids:[Number(rid)]},[ES.vref]:ref};if(p.pn)cv[ES_PN]={labels:[p.pn]};if(EM_TYPES.has(p.typ))cv[ES.type]={labels:[p.typ]};
+    if(ship){cv[ES_QA]=String(q);cv[ES.st]={label:"Shipped"};}
+    mk.push({name:(p.emRaw[0]||p.name).slice(0,250),parentItemId:Number(planId),columnValues:JSON.stringify(cv),createLabelsIfMissing:true});});
   for(let i=0;i<ups.length;i+=40)failCheck(await call("update_items",{updates:ups.slice(i,i+40)}));
-  return ` ${ups.length} Equipment Manager line${ups.length>1?"s":""} tagged ${ref||"with the request"}.`;
+  for(let i=0;i<mk.length;i+=20)failCheck(await call("create_items",{boardId:B.em,items:mk.slice(i,i+20)}));
+  return {n:ups.length,made:mk.length,ref};
 }
-async function linkPlanSafe(e,rid,lines){try{return await linkPlan(e,rid,lines)}catch(x){return " Couldn't tag the project's Equipment Manager lines ("+errText(x)+")."}}
+async function syncProjectSafe(planId,rid,ref,lines,ship){
+  try{const r=await syncProject(planId,rid,ref,lines,ship);
+    if(r.miss)return ship?" No project linked to this request, so no project lines were updated in the Equipment Manager.":"";
+    if(!r.n&&!r.made)return "";
+    return ` Project in Equipment Manager: ${r.n} line${r.n===1?"":"s"} ${ship?"marked Shipped":"tagged "+(r.ref||"")}${r.made?`, ${r.made} added`:""}.`}
+  catch(x){return " Couldn't update the project's Equipment Manager lines ("+errText(x)+")."}}
+async function linkPlanSafe(e,rid,lines){return e?syncProjectSafe(e.id,rid,"",lines,false):""}
 async function saveRequest(){
   const btn=$("#rsave");btn.disabled=true;btn.textContent="Creating…";
   const e=UI.proj,fk=$("#rfrom").value,F=LOC.find(L=>L.k===fk),lines=allLines().filter(l=>l.q>0);
@@ -857,7 +876,9 @@ async function shipReq(id,btn){
     if(short.length&&!btn.dataset.force){btn.dataset.force=1;btn.disabled=false;btn.textContent="Ship anyway (stock goes negative)";banner(`${L.n} shows less than requested for: ${short.map(([pid])=>D.byId[pid].name).join(", ")}. Record a count first, or ship anyway.`);return}
     const upd={},mv=[],extra={[M.req]:{item_ids:[Number(r.id)]}};if(r.acc)extra[M.acc]={item_ids:[Number(r.acc)]};
     Object.entries(tot).forEach(([pid,q])=>{const p=D.byId[pid];const nb=p.loc[L.k]-q;upd[pid]={[L.c]:String(nb)};mv.push(moveItem("Shipped to Site",p,-q,L,nb,`${r.name}${trk?" · "+trk:""}`,who,extra))});
-    await writeParts(upd);await writeMoves(mv);const emNote=await syncEMSafe(upd);
+    await writeParts(upd);await writeMoves(mv);let emNote=await syncEMSafe(upd);
+    const planId=r.plan||((D.projects.find(e=>e.acc&&r.acc&&e.acc.id===r.acc)||{}).id);
+    emNote+=await syncProjectSafe(planId,r.id,r.ref,pend.map(l=>({pid:l.pid,q:l.q})),true);
     const lu=pend.map(l=>({itemId:Number(l.id),boardId:18437676910,columnValues:JSON.stringify({[RS.st]:{label:"Shipped"}})}));
     for(let i=0;i<lu.length;i+=40){failCheck(await call("update_items",{updates:lu.slice(i,i+40)}))}
     const rc={[R.st]:{label:"In Transit"}};if(trk)rc[R.transit]={text:trk};
