@@ -599,8 +599,8 @@ function renderFigures(){
   $("#fOpen").textContent=D.reqs.filter(isOpen).length;
   const w=UI.h>=9999?"across all planned projects":`in the next ${UI.h} days`;
   $("#headline").textContent=short.length?`${short.length} part${short.length>1?"s":""} short ${w}`:`Stock covers every planned part ${w}`;
-  const worst=short.filter(p=>p.cat!=="Placeholder").sort((a,b)=>(D.demand[b.id].q-b.total)-(D.demand[a.id].q-a.total)).slice(0,3);
-  $("#sub").textContent=worst.length?("Biggest gaps: "+worst.map(p=>`${p.name.replace(/\s*\(.*\)$/,"")} (${D.demand[p.id].q-p.total} short)`).join("; ")+"."):"Stock by location against what upcoming projects need, live from monday.com.";
+  const worst=short.filter(p=>p.cat!=="Placeholder").sort((a,b)=>(((D.demand[b.id]||{}).q||0)-b.total)-(((D.demand[a.id]||{}).q||0)-a.total)).slice(0,3);
+  $("#sub").textContent=worst.length?("Biggest gaps: "+worst.map(p=>`${p.name.replace(/\s*\(.*\)$/,"")} (${((D.demand[p.id]||{}).q||0)-p.total} short)`).join("; ")+"."):"Stock by location against what upcoming projects need, live from monday.com.";
   const um=Object.entries(D.unmapped);$("#unmapped").textContent=um.length?`Not matched to a part (add the name to the part's "Equipment Manager Names"): ${um.map(([n,q])=>`${n} ×${q}`).join(", ")}.`:"";
 }
 function renderStock(){
