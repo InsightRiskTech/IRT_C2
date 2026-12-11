@@ -541,6 +541,7 @@ const SENSOR_TYPES=new Set(["Water Sensor","Heat Sensor","Intrusion Sensor"]);
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const txt=v=>v==null?"":typeof v==="object"?String(v.item_id??v.date??v.text??v.label??v.name??v.value??""):String(v);
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const dayDiff=s=>{if(!s)return null;const [y,m,d]=s.split("-").map(Number);const t=new Date(y,m-1,d),n=new Date();n.setHours(0,0,0,0);return Math.round((t-n)/864e5)};
 const rangeOf=tl=>{const m=String(tl||"").match(/\d{4}-\d\d-\d\d/g);return m?{a:m[0],b:m[1]||m[0]}:null};
@@ -605,7 +606,7 @@ async function loadPlan(){
 const projDate=e=>e.acc&&(e.acc.iot||e.acc.valve)||null;
 async function loadReqs(){
   const its=await allItems(B.req,{includeSubItems:true,subItemLimit:50,columnIds:[R.st,R.rdate,R.due,R.proj,R.addr,R.poc,R.desc,R.transit,R.acc,R.plan,"pulse_id_mm82pz57",R.from,R.recv,RS.pn,RS.qty,RS.part,RS.st,RS.note]});
-  D.reqs=its.map(it=>{const c=it.column_values||{};return {id:it.id,name:it.name,group:it.group&&it.group.title,st:c[R.st]||"",due:c[R.due]||"",proj:c[R.proj]||"",addr:c[R.addr]||"",from:c[R.from]||"",transit:c[R.transit]||"",acc:Array.isArray(c[R.acc])&&c[R.acc][0]?c[R.acc][0].id:null,plan:Array.isArray(c[R.plan])&&c[R.plan][0]?c[R.plan][0].id:null,recv:c[R.recv]||"",desc:c[R.desc]||"",ref:c["pulse_id_mm82pz57"]||"",
+  D.reqs=its.map(it=>{const c=it.column_values||{};return {id:it.id,name:it.name,group:it.group&&it.group.title,st:c[R.st]||"",due:c[R.due]||"",proj:c[R.proj]||"",addr:c[R.addr]||"",from:c[R.from]||"",transit:c[R.transit]||"",acc:Array.isArray(c[R.acc])&&c[R.acc][0]?c[R.acc][0].id:null,plan:Array.isArray(c[R.plan])&&c[R.plan][0]?c[R.plan][0].id:null,recv:c[R.recv]||"",desc:c[R.desc]||"",ref:txt(c["pulse_id_mm82pz57"]),
     lines:(it.subitems||[]).map(s=>{const k=s.column_values||{};const rel=k[RS.part];return {id:s.id,name:s.name,pn:k[RS.pn]||"",q:num(k[RS.qty]),st:k[RS.st]||"",note:k[RS.note]||"",pid:Array.isArray(rel)&&rel[0]?rel[0].id:(D.byPn[(k[RS.pn]||"").toUpperCase()]||{}).id}})}});
   D.committed={};
   D.reqs.filter(r=>isOpen(r)).forEach(r=>{const lk=(LOC.find(L=>L.n===r.from)||LOC[0]).k;r.lines.forEach(l=>{if(l.pid&&l.st!=="Shipped"){const k=l.pid+"|"+lk;D.committed[k]=(D.committed[k]||0)+l.q}})});
@@ -795,7 +796,7 @@ async function fillDoc(rid,reqName,lines,opt){opt=opt||{};
     const p=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["doc_mm82jtdp","pulse_id_mm82pz57","date_mm82zfvv"]},true);
     const it=(p&&p.items||[])[0];if(!it)continue;const c=it.column_values||{};
     let dv=c.doc_mm82jtdp;if(typeof dv==="string"){try{dv=JSON.parse(dv)}catch(e){}}
-    const f=dv&&dv.files&&dv.files[0];if(f&&f.objectId)obj=String(f.objectId);ref=c.pulse_id_mm82pz57||"";rdate=c.date_mm82zfvv||"";}
+    const f=dv&&dv.files&&dv.files[0];if(f&&f.objectId)obj=String(f.objectId);ref=txt(c.pulse_id_mm82pz57);rdate=txt(c.date_mm82zfvv);}
   if(!obj)return " The request doc hadn't been created yet, so its tables are still blank.";
   let blocks=[];
   for(let pg=1;pg<=6;pg++){const d=await call("read_docs",{type:"object_ids",ids:[obj],include_blocks:true,blocks_limit:100,blocks_page:pg},true);
@@ -829,7 +830,7 @@ async function syncProject(planId,rid,ref,lines,ship){
   if(!planId)return {miss:true};
   lines=lines.filter(l=>l.q>0&&projPart(D.byId[l.pid]));if(!lines.length)return {n:0,made:0};
   if(!ref){const rq=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["pulse_id_mm82pz57"]},true);
-    ref=(((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]||"";}
+    ref=txt((((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]);}
   const its=await allItems(B.em,{itemIds:[Number(planId)],includeGroup:false,includeSubItems:true,subItemLimit:100,columnIds:[ES_PN,ES.need,ES_QA,ES.st,ES.vreq,ES.vref]});
   const subs=((its[0]||{}).subitems||[]).map(x=>{const c=x.column_values||{};return {id:x.id,name:x.name,pn:c[ES_PN]||"",need:num(c[ES.need]),qa:num(c[ES_QA]),hasNeed:c[ES.need]!==null&&c[ES.need]!==undefined&&c[ES.need]!=="",st:c[ES.st]||"",
     rel:Array.isArray(c[ES.vreq])?c[ES.vreq].map(y=>Number(y.id)):[],refs:String(c[ES.vref]||"").split(/[,\s]+/).filter(Boolean)}});
@@ -1004,7 +1005,7 @@ async function saveOrder(){
     const subs=lines.map(l=>{const p=D.byId[l.pid];return {name:p.name,parentItemId:Number(rid),createLabelsIfMissing:true,columnValues:JSON.stringify({[RS.pn]:p.pn||"",[RS.qty]:String(l.q),[RS.part]:{item_ids:[Number(p.id)]},[RS.st]:{label:"Ordered"},[RS.note]:`${vendor} ${no}`.trim()})}});
     for(let i=0;i<subs.length;i+=20)failCheck(await call("create_items",{boardId:B.req,items:subs.slice(i,i+20)}));
     const rq=await call("get_board_items_page",{boardId:B.req,itemIds:[Number(rid)],includeColumns:true,columnIds:["pulse_id_mm82pz57"]},true);
-    const ref=(((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]||"";
+    const ref=txt((((rq&&rq.items)||[])[0]||{column_values:{}}).column_values["pulse_id_mm82pz57"]);
     /* Equipment Manager ORDERS group: one item per order, lines counted as the stocked part (raw devices as their build) */
     let emNote="";
     try{const inv=lines.map(l=>({l,p:D.byId[l.pid],ip:invPart(D.byId[l.pid])})).filter(x=>x.ip&&(VIEWS.dev.includes(x.ip.cat)||x.ip.cat==="Deployment Kit")&&x.ip.cat!=="Placeholder"&&x.ip.cat!=="Vendor-Supplied");
